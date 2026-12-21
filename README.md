@@ -52,6 +52,10 @@ python3 tests/e2e_formats.py    # FLAC, M4A, Ogg, Opus (serve anche ffmpeg)
 
 Struttura: `js/core.js` (pulizia e parsing), `js/scan.js` (modalità, righe, piano di salvataggio), `js/tags.js` (lettura e scrittura dei tag, MP3), `js/ffmpeg.js` (FLAC, M4A, Ogg, Opus), `js/musicbrainz.js`, `js/input.js` (drag and drop e selettori), `js/app.js` (interfaccia). Le librerie in `vendor/` sono `browser-id3-writer`, `jsmediatags`, `JSZip` e `ffmpeg.wasm`. Il nucleo di ffmpeg è GPL-2.0-or-later: vedi `vendor/NOTICE.md`.
 
+### Icona e installazione
+
+L'icona è in `icons/` (favicon, logo, icona per l'installazione). Grazie a `manifest.json`, Chrome ed Edge possono installare la pagina come app, e Safari su macOS può aggiungerla al Dock: in entrambi i casi compare questa icona.
+
 ### Pubblicazione
 
 Su GitHub: Settings → Pages → Source: Deploy from a branch → `main` / root. L'app non richiede build.
