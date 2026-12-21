@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,22 +18,25 @@
       <img class="logo" src="icons/icon-192.png" alt="" width="48" height="48">
       <div>
         <h1>MP3 Metadata Organizer <span id="app-version" class="version"></span></h1>
-        <p class="tagline">Pulisci nomi e tag, correggi con MusicBrainz, salva copie in ordine.</p>
+        <p class="tagline">Clean up names and tags, fix them with MusicBrainz, save tidy copies.</p>
       </div>
     </div>
-    <div class="formats" aria-label="Formati supportati">
-      <span>MP3</span><span>FLAC</span><span>M4A</span><span>OGG</span><span>OPUS</span>
+    <div class="top-right">
+      <div class="formats" aria-label="Supported formats">
+        <span>MP3</span><span>FLAC</span><span>M4A</span><span>OGG</span><span>OPUS</span>
+      </div>
+      <a id="guide" class="btn blue" href="guide.html" target="_blank" rel="noopener" title="Open the guide in a new tab">📖 Guide</a>
     </div>
   </header>
 
   <section class="toolbar card">
-    <button id="home" class="btn blue" type="button" title="Torna alla pagina iniziale per caricare altri file" hidden>⌂ Home</button>
-    <label class="switch"><input type="checkbox" id="clear-comments"><span>Pulisci commenti incorporati</span></label>
+    <button id="home" class="btn blue" type="button" title="Back to the start page, to load other files" hidden>⌂ Home</button>
+    <label class="switch"><input type="checkbox" id="clear-comments"><span>Clear embedded comments</span></label>
     <div class="group right">
-      <button id="issues-pill" class="pill" type="button" title="Mostra i controlli di coerenza" hidden></button>
-      <button id="undo" class="btn grey" type="button" title="Annulla l'ultima modifica (Cmd+Z)" disabled>↶ Annulla</button>
-      <button id="reset-all" class="btn grey" type="button" disabled>Reset tutti</button>
-      <button id="save-zip" class="btn green" type="button" disabled>Scarica ZIP</button>
+      <button id="issues-pill" class="pill" type="button" title="Show the consistency checks" hidden></button>
+      <button id="undo" class="btn grey" type="button" title="Undo the last change (Cmd+Z)" disabled>↶ Undo</button>
+      <button id="reset-all" class="btn grey" type="button" disabled>Reset all</button>
+      <button id="save-zip" class="btn green" type="button" disabled>Download ZIP</button>
     </div>
     <input type="file" id="file-input" accept=".mp3,.flac,.ogg,.opus,.m4a,.mp4,audio/*" multiple hidden>
     <input type="file" id="folder-input" webkitdirectory hidden>
@@ -49,18 +52,18 @@
         <path d="M29 47V33l12-3v13" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="26" cy="47" r="3.4" fill="#000"/><circle cx="38" cy="43" r="3.4" fill="#000"/>
       </svg>
-      <h2>Trascina qui la tua musica</h2>
-      <p>Un file, una playlist o la cartella di un artista con i suoi album.</p>
+      <h2>Drop your music here</h2>
+      <p>A file, a playlist, or an artist folder with its albums.</p>
       <div class="group center">
-        <button class="btn blue" type="button" data-pick="files">Scegli file</button>
-        <button class="btn blue" type="button" data-pick="folder">Scegli cartella</button>
+        <button class="btn blue" type="button" data-pick="files">Choose files</button>
+        <button class="btn blue" type="button" data-pick="folder">Choose folder</button>
       </div>
       <div class="modes">
-        <div><b>File singolo</b><span>Un solo brano: <i>Artista - Titolo - Anno</i></span></div>
-        <div><b>Playlist</b><span>Cartella di brani sciolti, senza struttura per album</span></div>
-        <div><b>Artista</b><span>Sottocartelle album, anche Disco 1 / Disco 2: <i>Album - Anno / NN - Titolo</i></span></div>
+        <div><b>Single file</b><span>One track: <i>Artist - Title - Year</i></span></div>
+        <div><b>Playlist</b><span>A folder of loose tracks, with no album structure</span></div>
+        <div><b>Artist</b><span>Album subfolders, also with Disc 1 / Disc 2 inside: <i>Album - Year / NN - Title</i></span></div>
       </div>
-      <p class="small">I file originali non vengono modificati: ottieni copie rinominate e con i tag corretti, in uno ZIP. Tutto avviene nel tuo browser. Solo le ricerche su MusicBrainz escono dal computer.</p>
+      <p class="small">Your original files are never modified: you get renamed, re-tagged copies in a ZIP. Everything happens in your browser; only the MusicBrainz searches leave your computer.</p>
     </section>
     <div id="table-wrap" class="card" hidden>
       <table id="table"><thead></thead><tbody></tbody></table>
@@ -74,8 +77,8 @@
     <div id="dlg-list"></div>
     <p id="dlg-note" hidden></p>
     <div class="dlg-actions">
-      <button id="dlg-cancel" class="btn grey" type="button">Annulla</button>
-      <button id="dlg-ok" class="btn green" type="button">Salva</button>
+      <button id="dlg-cancel" class="btn grey" type="button">Cancel</button>
+      <button id="dlg-ok" class="btn green" type="button">Save</button>
     </div>
   </dialog>
 

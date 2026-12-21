@@ -250,7 +250,7 @@ test('album-level choice: album values for all tracks, titles by disc and positi
   assert.deepEqual(rows.map(r => r.fields.title), ['One', 'Two', 'Uno', 'extra']);
   assert.equal(rows[1].fields.artist, 'Artist feat. X');
   assert.ok(rows.every(r => r.fields.album === 'Album' && r.fields.year === '2002' && r.fields.albumartist === 'Artist' && r.fields.genre === 'Pop'));
-  assert.equal(s.releaseLabel(album.mbCandidates[0], 0), '1. Album · Artist · 2002 · 3 tracce · 2×CD · GB');
+  assert.equal(s.releaseLabel(album.mbCandidates[0], 0), '1. Album · Artist · 2002 · 3 tracks · 2×CD · GB');
   // A row reset keeps the album's choice; "Originale" drops it.
   rows[0].fields.title = 'typo';
   s.resetRow(rows[0], album);
@@ -279,14 +279,14 @@ test('different year on one track is an error that points at that track', async 
   const { rows, issues } = await load(cleanAlbum());
   rows[1].fields.year = '2009';
   const [err] = errorsOf(issues());
-  assert.match(err.message, /Anno diverso/);
+  assert.match(err.message, /Year differs/);
   assert.deepEqual(err.cells, [{ rowId: rows[1].id, key: 'year' }]);
 });
 
 test('genre must match inside an album, except compilations', async () => {
   const { rows, issues } = await load(cleanAlbum());
   rows[0].fields.genre = 'Rock';
-  assert.match(errorsOf(issues())[0].message, /Genere diverso/);
+  assert.match(errorsOf(issues())[0].message, /Genre differs/);
   rows.forEach(r => { r.fields.albumartist = 'Various Artists'; });
   assert.deepEqual(errorsOf(issues()), []);
 });
@@ -294,12 +294,12 @@ test('genre must match inside an album, except compilations', async () => {
 test('missing or repeated track numbers and partial discs are errors', async () => {
   const { rows, issues } = await load(cleanAlbum());
   rows[2].fields.track = null;
-  assert.match(errorsOf(issues())[0].message, /traccia mancante/);
+  assert.match(errorsOf(issues())[0].message, /Track number missing/);
   rows[2].fields.track = 2;
-  assert.match(errorsOf(issues())[0].message, /Traccia 2 ripetuta/);
+  assert.match(errorsOf(issues())[0].message, /Track 2 repeated/);
   rows[2].fields.track = 3;
   rows[0].fields.disc = 1;
-  assert.match(errorsOf(issues())[0].message, /disco mancante su 2 tracce/);
+  assert.match(errorsOf(issues())[0].message, /Disc number missing on 2 tracks/);
 });
 
 test('gaps and odd track artists are warnings; featurings are fine', async () => {
@@ -309,8 +309,8 @@ test('gaps and odd track artists are warnings; featurings are fine', async () =>
   rows[2].fields.artist = 'Atr';
   const w = warningsOf(issues());
   assert.deepEqual(errorsOf(issues()), []);
-  assert.ok(w.some(i => /Mancano le tracce 2, 4/.test(i.message)));
-  const artistWarning = w.find(i => /Artista che non contiene/.test(i.message));
+  assert.ok(w.some(i => /Tracks 2, 4 are missing/.test(i.message)));
+  const artistWarning = w.find(i => /Artist does not contain/.test(i.message));
   assert.deepEqual(artistWarning.cells, [{ rowId: rows[2].id, key: 'artist' }]);
 });
 
@@ -323,19 +323,19 @@ test('album artist across albums and shared output folders are warnings', async 
   third.fields.artist = 'Art & Friend';
   let w = warningsOf(issues());
   assert.equal(errorsOf(issues()).length, 0);
-  assert.ok(w.some(i => /Album Artist diverso tra gli album/.test(i.message) && i.cells[0].rowId === third.id));
+  assert.ok(w.some(i => /Album Artist differs between albums/.test(i.message) && i.cells[0].rowId === third.id));
   rows.filter(r => r.albumIdx === 1).forEach(r => { r.fields.album = 'A1'; r.fields.year = '2001'; });
   w = warningsOf(issues());
-  assert.ok(w.some(i => /stessa cartella "A1 - 2001"/.test(i.message)));
+  assert.ok(w.some(i => /same folder "A1 - 2001"/.test(i.message)));
   assert.equal(albums.length, 3);
 });
 
 test('empty title is an error, duplicate playlist names a warning', async () => {
   const { rows, issues } = await load([E('P', 'Band - Song.mp3'), E('P', 'Band - Song (live).mp3')]);
   rows.forEach(r => { r.fields.title = 'Song'; });
-  assert.match(warningsOf(issues())[0].message, /compare 2 volte/);
+  assert.match(warningsOf(issues())[0].message, /appears 2 times/);
   rows[0].fields.title = '';
-  assert.match(errorsOf(issues())[0].message, /Titolo vuoto/);
+  assert.match(errorsOf(issues())[0].message, /Empty title/);
 });
 
 test('every issue has a stable id, the same as long as the situation is the same', async () => {

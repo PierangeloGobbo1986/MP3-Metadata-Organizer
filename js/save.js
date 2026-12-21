@@ -17,7 +17,7 @@ export async function saveZip() {
     const errors = [];
     let written = 0;
     for (const item of plan) {
-      setStatus(`Scrittura ${written + errors.length + 1}/${plan.length}: ${item.path}`);
+      setStatus(`Writing ${written + errors.length + 1}/${plan.length}: ${item.path}`);
       try {
         const comment = clearComments ? '' : item.row.comment;
         const blob = await writeTags(item.row.entry, item.fields, comment, item.row.picture);
@@ -28,13 +28,13 @@ export async function saveZip() {
       }
     }
     if (written) {
-      setStatus('Creazione dello ZIP…');
+      setStatus('Creating the ZIP…');
       const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-      download(blob, `${core.sanitizeFilename(state.rootName || 'MP3 organizzati')} organizzato.zip`);
+      download(blob, `${core.sanitizeFilename(state.rootName || 'Music')} organized.zip`);
       state.dirty = errors.length > 0;   // everything saved: "Home" will not ask for confirmation
     }
-    let message = written ? `${count(written, 'file salvato', 'file salvati')} nello ZIP scaricato.` : 'Nessun file salvato.';
-    if (errors.length) message += `\n${count(errors.length, 'errore', 'errori')}:\n${errors.slice(0, 10).join('\n')}`;
+    let message = written ? `${count(written, 'file', 'files')} saved in the downloaded ZIP.` : 'No files saved.';
+    if (errors.length) message += `\n${count(errors.length, 'error', 'errors')}:\n${errors.slice(0, 10).join('\n')}`;
     setStatus(message);
   } finally {
     button.disabled = false;

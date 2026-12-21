@@ -1,4 +1,4 @@
-// history.js: undo (Cmd/Ctrl+Z and the "Annulla" button).
+// history.js: undo (Cmd/Ctrl+Z and the "Undo" button).
 // Before every change of the data, a snapshot of everything the user can edit
 // is stored; undo puts the last snapshot back. Rows never change order after
 // loading, so they are restored by position.

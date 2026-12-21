@@ -6,11 +6,11 @@ import * as scan from './scan.js';
 import { change } from './history.js';
 import { state, $, setStatus, isArtist, albums, rowsOfAlbum, count } from './state.js';
 
-const LABELS = { title: 'Titolo', artist: 'Artista', albumartist: 'Album Artist', album: 'Album',
-                 track: 'Traccia', disc: 'Disco', genre: 'Genere', year: 'Anno' };
+const LABELS = { title: 'Title', artist: 'Artist', albumartist: 'Album Artist', album: 'Album',
+                 track: 'Track', disc: 'Disc', genre: 'Genre', year: 'Year' };
 const ARTIST_COLS = ['title', 'artist', 'albumartist', 'album', 'track', 'disc', 'genre', 'year'];
 const SIMPLE_COLS = ['title', 'artist', 'albumartist', 'album', 'genre', 'year'];
-// Columns whose header has the "⇩ selezionate" button.
+// Columns whose header has the "⇩ selected" button.
 const COPY_DOWN = new Set(['albumartist', 'album', 'genre', 'year']);
 
 // Filled by renderTable: row id -> <tr>, "rowId:key" -> <td>, album index -> header parts.
@@ -132,14 +132,14 @@ function renderHeader(table, cols) {
     cell.textContent = label;
     if (COPY_DOWN.has(key)) {
       const button = document.createElement('button');
-      button.textContent = '⇩ selezionate';
-      button.title = 'Copia il valore della riga attiva (numero in grassetto) in tutte le tracce selezionate';
+      button.textContent = '⇩ selected';
+      button.title = "Copy the active row's value (bold number) into every selected track";
       button.onclick = () => copyToSelected(key);
       cell.append(button);
     }
     const handle = document.createElement('span');
     handle.className = 'col-resize';
-    handle.title = 'Trascina per allargare o stringere la colonna. Doppio clic: larghezza iniziale.';
+    handle.title = 'Drag to widen or narrow the column. Double-click: initial width.';
     handle.addEventListener('pointerdown', e => startResize(e, key, handle));
     handle.addEventListener('dblclick', () => resetColWidth(key));
     cell.append(handle);
@@ -148,8 +148,8 @@ function renderHeader(table, cols) {
   th('#', 'num');
   th('File', 'file');
   cols.forEach(key => th(LABELS[key], key));
-  th('Commento', '__comment');
-  if (!isArtist()) th('Fonte (MB)', '__source');
+  th('Comment', '__comment');
+  if (!isArtist()) th('Source (MB)', '__source');
   th('', '__reset');
 }
 
@@ -159,7 +159,7 @@ function rowElement(row, index, cols) {
   const num = tr.insertCell();
   num.className = 'num';
   num.textContent = index + 1;
-  num.title = 'Clic: seleziona. Maiusc+clic: seleziona fino a qui. Cmd+clic: aggiungi o togli.';
+  num.title = 'Click: select. Shift+click: select up to here. Cmd+click: add or remove.';
   const file = tr.insertCell();
   file.className = 'file';
   file.textContent = row.entry.path.at(-1);
@@ -186,7 +186,7 @@ function rowElement(row, index, cols) {
   const reset = document.createElement('button');
   reset.textContent = 'Reset';
   reset.className = 'btn grey';
-  reset.title = 'Riporta la riga ai valori iniziali';
+  reset.title = 'Reset the row to its original values';
   reset.onclick = () => change(() => { scan.resetRow(row, albums()[row.albumIdx]); syncRow(row); });
   tr.insertCell().append(reset);
   return tr;
@@ -206,12 +206,12 @@ function albumHeader(ai, colCount) {
   name.type = 'button';
   name.className = 'folder';
   name.textContent = `📁 ${album.folderName}`;
-  name.title = "Seleziona tutte le tracce dell'album";
+  name.title = 'Select every track of this album';
   name.onclick = () => selectRows(rowsOfAlbum(ai).map(r => r.id));
   const select = document.createElement('select');
   select.className = 'album-mb';
-  select.title = "Release MusicBrainz per tutto l'album: album, anno e album artist su tutte le tracce, "
-    + 'titoli abbinati per disco e numero di traccia';
+  select.title = 'MusicBrainz release for the whole album: album, year and album artist on every track, '
+    + 'titles matched by disc and track number';
   select.addEventListener('change', () => change(() => {
     const rows = rowsOfAlbum(ai);
     scan.applyAlbumMb(album, rows, Number(select.value));
@@ -232,13 +232,13 @@ export function syncAlbumHeader(ai) {
   const { select } = header;
   select.innerHTML = '';
   if (album.mbStatus !== 'done' || !album.mbCandidates.length) {
-    const text = album.mbStatus !== 'done' ? 'MusicBrainz: ricerca in corso…' : 'MusicBrainz: nessun risultato';
+    const text = album.mbStatus !== 'done' ? 'MusicBrainz: searching…' : 'MusicBrainz: no results';
     select.add(new Option(text, -1));
     select.disabled = true;
     return;
   }
   select.disabled = false;
-  select.add(new Option('MusicBrainz: originale (valori dei file)', -1));
+  select.add(new Option('MusicBrainz: original (values from the files)', -1));
   album.mbCandidates.forEach((c, i) => select.add(new Option(scan.releaseLabel(c, i), i)));
   select.value = album.mbIndex;
 }
@@ -318,7 +318,7 @@ export function selectRows(ids, activeId = ids[0]) {
   syncSelection();
 }
 
-// Cmd/Ctrl+A: every track; the active row stays the source for "⇩ selezionate".
+// Cmd/Ctrl+A: every track; the active row stays the source for "⇩ selected".
 export function selectAll() {
   selectRows(state.rows.map(r => r.id), state.active ?? state.rows[0]?.id);
 }
@@ -342,25 +342,25 @@ function onEdit(row, key, value) {
   });
 }
 
-// "⇩ selezionate": copies the active row's value into the other selected rows.
+// "⇩ selected": copies the active row's value into the other selected rows.
 function copyToSelected(key) {
   const source = rowById(state.active);
   const targets = state.rows.filter(r => state.selected.has(r.id) && r !== source);
   if (!source || !targets.length) {
-    setStatus('Seleziona prima le tracce: clic sul numero di una riga, poi Maiusc+clic o Cmd+clic sulle altre. '
-      + "Clic sul nome di un album: tutte le sue tracce. Cmd+A: tutte le tracce. "
-      + 'Il valore copiato è quello della riga attiva, col numero in grassetto.');
+    setStatus('Select the tracks first: click a row number, then Shift+click or Cmd+click the others. '
+      + 'Click an album name: all its tracks. Cmd+A: all tracks. '
+      + 'The value copied is the one of the active row, the one with the bold number.');
     return;
   }
   const value = source.fields[key];
   if (targets.every(r => storedValue(r, key) === String(value ?? ''))) {
-    setStatus(`Le tracce selezionate hanno già ${LABELS[key]} "${value ?? ''}".`);
+    setStatus(`The selected tracks already have ${LABELS[key]} "${value ?? ''}".`);
     return;
   }
   change(() => {
     for (const r of targets) { r.fields[key] = value; syncRow(r); }
   });
-  setStatus(`${LABELS[key]} "${value ?? ''}" copiato in ${count(targets.length, 'traccia selezionata', 'tracce selezionate')}.`);
+  setStatus(`${LABELS[key]} "${value ?? ''}" copied to ${count(targets.length, 'selected track', 'selected tracks')}.`);
 }
 
 export function resetAll() {
@@ -369,7 +369,7 @@ export function resetAll() {
     for (const row of state.rows) scan.resetRow(row);
     syncAll();
   });
-  setStatus('Tutte le righe sono tornate ai valori iniziali (Cmd+Z per annullare).');
+  setStatus('Every row is back to its original values (Cmd+Z to undo).');
 }
 
 // ---------- consistency marks ----------
@@ -402,8 +402,8 @@ export function markIssues(issues) {
     const errors = own.filter(i => i.level === 'error').length;
     const warnings = own.length - errors;
     header.badges.innerHTML = '';
-    if (errors) header.badges.append(badge('error', count(errors, 'problema', 'problemi')));
-    if (warnings) header.badges.append(badge('warning', count(warnings, 'avviso', 'avvisi')));
+    if (errors) header.badges.append(badge('error', count(errors, 'problem', 'problems')));
+    if (warnings) header.badges.append(badge('warning', count(warnings, 'warning', 'warnings')));
   }
 }
 

@@ -1,11 +1,11 @@
 """End-to-end check in headless Chrome (MP3).
 
 Artist folder with a single-disc album and three multi-disc albums (disc from "Disco 1/2"
-subfolders, from "2-05 - Title" file names, from tags). Column resizing, consistency check
-that blocks the save, album-level MusicBrainz release, undo (Ctrl+Z, "Annulla", after
-"Reset tutti"), multi-row edit, "⇩ selezionate", album and Ctrl+A selection, "Risolto" on a
-warning, ZIP output and the tags written. Then an album folder dropped on its own, and
-"ARTIST___01_Title_-_..." file names.
+subfolders, from "2-05 - Title" file names, from tags). Guide button and guide page, column
+resizing, drops ignored on the table page, consistency check that blocks the save,
+album-level MusicBrainz release, undo (Ctrl+Z, "Undo", after "Reset all"), multi-row edit,
+"⇩ selected", album and Ctrl+A selection, "Resolved" on a warning, ZIP output and the tags
+written, Home. Then an album folder loaded on its own, and "ARTIST___01_Title_-_..." names.
 
 Run: python3 tests/e2e.py   (needs playwright, mutagen, Google Chrome)
 """
@@ -71,7 +71,7 @@ def edit(page, name, key, value):
 
 
 def wait_ready(page):
-    page.wait_for_function("document.getElementById('status').textContent.startsWith('Pronto')", timeout=120000)
+    page.wait_for_function("document.getElementById('status').textContent.startsWith('Ready')", timeout=120000)
 
 
 def main():
@@ -110,6 +110,17 @@ def main():
             page.route('**/musicbrainz.org/**', musicbrainz)
             page.goto(f'http://localhost:{PORT}/index.html')
             assert page.inner_text('#app-version').startswith('v1.'), page.inner_text('#app-version')
+            assert page.get_attribute('#guide', 'href') == 'guide.html' and page.is_visible('#guide')
+            assert page.is_hidden('#home')
+            assert page.inner_text('#status').startswith('Drop a file')
+            guide = browser.new_page(viewport={'width': 1200, 'height': 900})
+            guide.goto(f'http://localhost:{PORT}/guide.html')
+            guide.wait_for_selector('#app-version:not(:empty)')
+            assert guide.inner_text('#app-version') == page.inner_text('#app-version')
+            assert guide.locator('section.card').count() == 14 and guide.locator('.toc a').count() == 14
+            assert guide.evaluate("[...document.querySelectorAll('.toc a')].every(a => document.querySelector(a.getAttribute('href')))")
+            guide.screenshot(path='/tmp/e2e_guide.png', full_page=True)
+            guide.close()
 
             page.set_input_files('#folder-input', art)
             wait_ready(page)
@@ -122,8 +133,15 @@ def main():
             assert t['02 - Beta.mp3']['albumartist'] == 'Daft Punk'
             pill = page.inner_text('#issues-pill')
             print('pill at load:', pill)
-            assert 'avvis' in pill and 'problem' not in pill
+            assert 'warning' in pill and 'problem' not in pill
             assert page.locator('td.cell-warning input[data-key=artist]').count() == 1    # "Daft Pnuk"
+            assert page.is_visible('#guide')                                              # also on the table page
+
+            # Files dropped on the table page are ignored (the browser does not open them either).
+            rows_before = len(table(page))
+            dropped = page.evaluate_handle("() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'x.mp3', { type: 'audio/mpeg' })); return dt; }")
+            page.dispatch_event('#table-wrap', 'drop', {'dataTransfer': dropped})
+            assert 'Home' in page.inner_text('#status') and len(table(page)) == rows_before and page.is_visible('#table-wrap')
 
             # Resizable columns: widening "Titolo" moves the next columns right without shrinking any.
             geometry = "() => ({ table: document.getElementById('table').getBoundingClientRect().width, cells: " \
@@ -154,9 +172,9 @@ def main():
             assert 'cell-error' in row(page, '02 - Song_2 (SPOTISAVER).mp3').locator('input[data-key=year]').locator('xpath=..').get_attribute('class')
             page.click('#save-zip')
             page.wait_for_selector('#issues-dialog[open]')
-            assert page.is_hidden('#dlg-ok')
             print('--- blocking dialog ---\n' + page.inner_text('#issues-dialog'))
-            assert 'Anno diverso' in page.inner_text('#dlg-list')
+            assert page.is_hidden('#dlg-ok')
+            assert 'Year differs' in page.inner_text('#dlg-list')
             page.screenshot(path='/tmp/e2e_dialog_blocked.png')
             page.click('#dlg-list .issue.error .issue-main')
             page.wait_for_selector('#issues-dialog:not([open])', state='attached')
@@ -190,13 +208,13 @@ def main():
 
             # "⇩ selezionate" copies the active row's value into the selected tracks only.
             row(page, '1-01 - Intro.mp3').locator('td.num').click()          # one row: nothing to copy into
-            page.click('th:has-text("Genere") button')
-            assert 'Seleziona prima' in page.inner_text('#status') and table(page)['1-02 - Robot Rock.mp3']['genre'] == ''
+            page.click('th:has-text("Genre") button')
+            assert 'Select the tracks first' in page.inner_text('#status') and table(page)['1-02 - Robot Rock.mp3']['genre'] == ''
             row(page, '01 - Alpha.mp3').locator('td.num').click()
             edit(page, '01 - Alpha.mp3', 'genre', 'House')
             page.click('tr.sep:has-text("Homework") button.folder')        # selects the album, Alpha stays active
             assert page.locator('#table tbody tr.selected').count() == 3
-            page.click('th:has-text("Genere") button')
+            page.click('th:has-text("Genre") button')
             t = table(page)
             assert [t[n]['genre'] for n in ('01 - Alpha.mp3', '02 - Beta.mp3', '01 - Gamma.mp3')] == ['House'] * 3, t
             assert [t[n]['genre'] for n in songs] == ['Electronic'] * 3 and t['1-01 - Intro.mp3']['genre'] == ''
@@ -208,7 +226,7 @@ def main():
             assert page.locator('#table tbody tr.selected').count() == 11
             row(page, '01 - Gamma.mp3').locator('td.num').click()
 
-            # "Annulla" button, and undo after an unwanted "Reset tutti".
+            # "Undo" button, and undo after an unwanted "Reset all".
             edit(page, '01 - Gamma.mp3', 'title', 'Oops')
             page.click('#undo')
             assert table(page)['01 - Gamma.mp3']['title'] == 'Gamma'
@@ -218,7 +236,7 @@ def main():
             t = table(page)
             assert t[songs[0]]['title'] == 'MB Track 1' and t['01 - Alpha.mp3']['genre'] == 'House', t
 
-            # "Risolto" hides a warning and its orange cell; Ctrl+Z brings it back.
+            # "Resolved" hides a warning and its orange cell; Ctrl+Z brings it back.
             warnings_at_start = int(page.inner_text('#issues-pill').split()[0])
             page.click('#issues-pill')
             page.wait_for_selector('#issues-dialog[open]')
@@ -237,15 +255,15 @@ def main():
             page.click('#save-zip')
             page.wait_for_selector('#issues-dialog[open]')
             print('--- warnings dialog ---\n' + page.inner_text('#issues-dialog'))
-            assert page.is_visible('#dlg-ok') and page.inner_text('#dlg-ok') == 'Salva comunque'
-            assert 'Daft Pnuk' not in page.inner_text('#dlg-list')               # marked "Risolto"
-            assert 'commenti' in page.inner_text('#dlg-note')
+            assert page.is_visible('#dlg-ok') and page.inner_text('#dlg-ok') == 'Save anyway'
+            assert 'Daft Pnuk' not in page.inner_text('#dlg-list')               # marked "Resolved"
+            assert 'comments' in page.inner_text('#dlg-note')
             page.screenshot(path='/tmp/e2e_dialog_warnings.png')
             with page.expect_download() as dl:
                 page.click('#dlg-ok')
             out = os.path.join(tmp, 'out.zip')
             dl.value.save_as(out)
-            page.wait_for_function("document.getElementById('status').textContent.includes('salvati')")
+            page.wait_for_function("document.getElementById('status').textContent.includes('saved')")
             print(page.inner_text('#status'))
 
             # Home after saving: straight back to the start page, nothing to confirm.
@@ -253,7 +271,15 @@ def main():
             page.click('#home')
             assert page.is_visible('#dropzone') and page.is_hidden('#table-wrap') and page.is_hidden('#home')
             assert page.is_disabled('#save-zip') and page.is_hidden('#issues-pill') and page.is_disabled('#undo')
-            assert page.inner_text('#status').startswith('Trascina qui')
+            assert page.inner_text('#status').startswith('Drop a file')
+            guide = browser.new_page(viewport={'width': 1200, 'height': 900})
+            guide.goto(f'http://localhost:{PORT}/guide.html')
+            guide.wait_for_selector('#app-version:not(:empty)')
+            assert guide.inner_text('#app-version') == page.inner_text('#app-version')
+            assert guide.locator('section.card').count() == 14 and guide.locator('.toc a').count() == 14
+            assert guide.evaluate("[...document.querySelectorAll('.toc a')].every(a => document.querySelector(a.getAttribute('href')))")
+            guide.screenshot(path='/tmp/e2e_guide.png', full_page=True)
+            guide.close()
             page.screenshot(path='/tmp/e2e_home.png')
 
             # An album folder dropped on its own, with disc subfolders, is one album.
@@ -262,7 +288,7 @@ def main():
             t = table(page)
             assert len(t) == 3 and [t[n]['disc'] for n in ('01 - Alpha.mp3', '02 - Beta.mp3', '01 - Gamma.mp3')] == ['1', '1', '2'], t
             assert page.locator('tr.sep').count() == 1
-            assert 'cartella album' in page.inner_text('#status')
+            assert 'album folder' in page.inner_text('#status')
 
             # Home with unsaved changes asks first: cancel keeps the table, confirm goes back.
             edit(page, '01 - Alpha.mp3', 'title', 'Changed')
@@ -281,12 +307,12 @@ def main():
             t = table(page)
             assert [(t[n]['track'], t[n]['title'], t[n]['artist'], t[n]['album']) for n in joss_names] == [
                 ('1', 'Love Me', 'Joss Stone', 'New Roots'), ('2', 'This Aint Love', 'Joss Stone', 'New Roots')], t
-            assert page.inner_text('#issues-pill') == 'Tutto coerente'
+            assert page.inner_text('#issues-pill') == 'All consistent'
             with page.expect_download() as dl:
                 page.click('#save-zip')
             out_joss = os.path.join(tmp, 'joss.zip')
             dl.value.save_as(out_joss)
-            page.wait_for_function("document.getElementById('status').textContent.includes('salvati')")
+            page.wait_for_function("document.getElementById('status').textContent.includes('saved')")
             assert not errors, errors
             browser.close()
 

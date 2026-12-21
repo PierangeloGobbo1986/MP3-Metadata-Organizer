@@ -106,7 +106,7 @@ export function writeTags(file, ext, fields, comment) {
     try {
       await ffmpeg.writeFile(input, new Uint8Array(await file.arrayBuffer()));
       const code = await ffmpeg.exec(args);
-      if (code !== 0) throw new Error(`ffmpeg ha restituito il codice ${code}`);
+      if (code !== 0) throw new Error(`ffmpeg exited with code ${code}`);
       return new Blob([await ffmpeg.readFile(output)], { type: MIME[ext] || 'application/octet-stream' });
     } finally {
       for (const name of [input, output]) { try { await ffmpeg.deleteFile(name); } catch (_) { /* absent */ } }

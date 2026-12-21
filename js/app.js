@@ -1,5 +1,6 @@
-// app.js: entry point. Loads the input (file picker or drag and drop), runs the
-// MusicBrainz lookups in the background, and wires the toolbar and the keyboard.
+// app.js: entry point. Loads the input (file picker or drag and drop on the
+// start page), runs the MusicBrainz lookups in the background, and wires the
+// toolbar, the "Home" button and the keyboard.
 //
 // Modules: scan.js / core.js / validate.js hold the logic (no DOM, tested with
 // Node); table.js draws and edits the table; issues.js shows the checks;
@@ -16,8 +17,7 @@ import { saveZip } from './save.js';
 import { renderTable, showStartPage, syncAll, syncSource, syncAlbumHeader, selectAll, resetAll, pendingEdit } from './table.js';
 import { state, hooks, $, setStatus, isArtist, albums, count } from './state.js';
 
-const START_MESSAGE = 'Trascina qui un file, una playlist o la cartella di un artista, oppure usa i pulsanti.';
-const UNSAVED = 'Ci sono modifiche non ancora salvate nello ZIP.';
+const START_MESSAGE = 'Drop a file, a playlist or an artist folder here, or use the buttons.';
 
 // After every change of the data: checks, highlights, undo button.
 hooks.changed = () => {
@@ -25,13 +25,15 @@ hooks.changed = () => {
   $('undo').disabled = !canUndo();
 };
 
+// Files are loaded only from the start page; the table page has "Home" to go back.
+const onStartPage = () => !$('dropzone').hidden;
+
 // ---------- loading ----------
 
 async function load(entries) {
-  if (state.dirty && !confirm(`${UNSAVED} Caricare i nuovi file e perderle?`)) return;
   const structure = scan.detectInput(entries);
   if (!structure) {
-    setStatus('Nessun file audio supportato trovato (MP3, FLAC, Ogg, Opus, M4A).');
+    setStatus('No supported audio files found (MP3, FLAC, Ogg, Opus, M4A).');
     return;
   }
   const token = ++state.token;
@@ -41,8 +43,8 @@ async function load(entries) {
   });
   clearHistory();
   const needsFfmpeg = entries.some(e => /\.(flac|ogg|opus|m4a|mp4)$/i.test(e.path.at(-1)));
-  setStatus(needsFfmpeg ? 'Caricamento del motore audio (circa 30 MB, solo la prima volta)…' : 'Lettura dei tag in corso…');
-  const progress = n => setStatus(`Lettura dei tag: ${n} file…`);
+  setStatus(needsFfmpeg ? 'Loading the audio engine (about 30 MB, first time only)…' : 'Reading tags…');
+  const progress = n => setStatus(`Reading tags: ${count(n, 'file', 'files')}…`);
   const rows = isArtist()
     ? await scan.buildArtistRows(structure, readTags, progress)
     : await scan.buildSimpleRows(structure.files, readTags, progress);
@@ -54,37 +56,15 @@ async function load(entries) {
   lookupMusicBrainz(token);
 }
 
-// "Home": back to the start page, ready for the next folder.
-function goHome() {
-  if (state.dirty && !confirm(`${UNSAVED} Tornare alla pagina iniziale e perderle?`)) return;
-  state.token++;   // stops the MusicBrainz lookups still running
-  Object.assign(state, {
-    structure: null, mode: null, rootName: '',
-    rows: [], issues: [], selected: new Set(), active: null, dismissed: new Set(), dirty: false,
-  });
-  clearHistory();
-  showStartPage();
-  hooks.changed();
-  setToolbar(false);
-  setStatus(START_MESSAGE);
-  window.scrollTo(0, 0);
-}
-
-// Toolbar buttons that only make sense with files loaded.
-function setToolbar(loaded) {
-  $('home').hidden = !loaded;
-  for (const id of ['reset-all', 'save-zip']) $(id).disabled = !loaded;
-}
-
 function loadSummary() {
   const s = state.structure;
-  const modeName = { single: 'file singolo', playlist: 'playlist', artist: s.albumRoot ? 'cartella album' : 'cartella artista' };
-  const parts = [`Modalità: ${modeName[s.mode]}, ${count(state.rows.length, 'traccia', 'tracce')}`
-    + `${isArtist() ? ` in ${count(albums().length, 'album', 'album')}` : ''}.`];
-  if (s.skipped) parts.push(`${count(s.skipped, 'file non audio ignorato', 'file non audio ignorati')}.`);
+  const modeName = { single: 'single file', playlist: 'playlist', artist: s.albumRoot ? 'album folder' : 'artist folder' };
+  const parts = [`Mode: ${modeName[s.mode]}, ${count(state.rows.length, 'track', 'tracks')}`
+    + `${isArtist() ? ` in ${count(albums().length, 'album', 'albums')}` : ''}.`];
+  if (s.skipped) parts.push(`${count(s.skipped, 'non-audio file', 'non-audio files')} ignored.`);
   if (s.excluded) {
-    parts.push(`${count(s.excluded, 'file audio escluso', 'file audio esclusi')} `
-      + '(in sottocartelle di una playlist o fuori dalla cartella scelta).');
+    parts.push(`${count(s.excluded, 'audio file', 'audio files')} left out `
+      + '(in subfolders of a playlist, or outside the chosen folder).');
   }
   return parts.join(' ');
 }
@@ -114,27 +94,50 @@ async function lookupMusicBrainz(token) {
     }
   }
   const hint = isArtist()
-    ? 'Se serve, scegli la release MusicBrainz di ogni album nella sua intestazione, poi salva.'
-    : 'Se serve, scegli la fonte MusicBrainz di ogni traccia, poi salva.';
-  setStatus(`Pronto. ${loadSummary()}\n${hint}`);
+    ? 'If needed, pick the MusicBrainz release of each album in its header, then save.'
+    : 'If needed, pick the MusicBrainz source of each track, then save.';
+  setStatus(`Ready. ${loadSummary()}\n${hint}`);
+}
+
+// "Home": back to the start page, ready for the next folder.
+function goHome() {
+  if (state.dirty && !confirm('Some changes have not been saved to a ZIP yet. Go back to the start page and lose them?')) return;
+  state.token++;   // stops the MusicBrainz lookups still running
+  Object.assign(state, {
+    structure: null, mode: null, rootName: '',
+    rows: [], issues: [], selected: new Set(), active: null, dismissed: new Set(), dirty: false,
+  });
+  clearHistory();
+  showStartPage();
+  hooks.changed();
+  setToolbar(false);
+  setStatus(START_MESSAGE);
+  window.scrollTo(0, 0);
+}
+
+// Toolbar buttons that only make sense with files loaded.
+function setToolbar(loaded) {
+  $('home').hidden = !loaded;
+  for (const id of ['reset-all', 'save-zip']) $(id).disabled = !loaded;
 }
 
 function undoLast() {
   if (!undo()) {
-    setStatus('Niente da annullare.');
+    setStatus('Nothing to undo.');
     return;
   }
   syncAll();
   hooks.changed();
-  setStatus("Annullata l'ultima modifica.");
+  setStatus('Last change undone.');
 }
 
 // ---------- toolbar ----------
 
 $('app-version').textContent = `v${VERSION}`;
-$('app-version').title = `Versione ${VERSION} del ${VERSION_DATE.split('-').reverse().join('/')}`;
-
+$('app-version').title = `Version ${VERSION}, `
+  + new Date(VERSION_DATE).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 setStatus(START_MESSAGE);
+
 for (const button of document.querySelectorAll('[data-pick]')) {
   button.onclick = () => $(button.dataset.pick === 'files' ? 'file-input' : 'folder-input').click();
 }
@@ -168,10 +171,16 @@ addEventListener('keydown', e => {
   }
 });
 
-// ---------- drag and drop (anywhere on the page) ----------
+// ---------- drag and drop ----------
+// Accepted only on the start page. Elsewhere the drop is still caught, so the
+// browser does not open the dropped file in place of the app.
 
 let dragDepth = 0;
-addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+addEventListener('dragenter', e => {
+  e.preventDefault();
+  dragDepth++;
+  if (onStartPage()) document.body.classList.add('dragging');
+});
 addEventListener('dragleave', () => {
   if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); }
 });
@@ -180,6 +189,10 @@ addEventListener('drop', async e => {
   e.preventDefault();
   dragDepth = 0;
   document.body.classList.remove('dragging');
+  if (!onStartPage()) {
+    setStatus('To load other files, go back to the start page with ⌂ Home first.');
+    return;
+  }
   load(await entriesFromDrop(e.dataTransfer));
 });
 

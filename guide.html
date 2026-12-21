@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide · MP3 Metadata Organizer</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/guide.css">
+</head>
+<body>
+<div class="guide">
+  <header class="top">
+    <div class="brand">
+      <img class="logo" src="icons/icon-192.png" alt="" width="48" height="48">
+      <div>
+        <h1>Guide <span id="app-version" class="version"></span></h1>
+        <p class="tagline">MP3 Metadata Organizer: every function, step by step.</p>
+      </div>
+    </div>
+    <a class="btn blue" href="index.html">← Back to the app</a>
+  </header>
+
+  <nav class="card toc" aria-label="Contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="#what">What it does</a></li>
+        <li><a href="#start">Quick start</a></li>
+        <li><a href="#load">Loading files</a></li>
+        <li><a href="#read">How names and tags are read</a></li>
+        <li><a href="#table">The table</a></li>
+        <li><a href="#select">Selecting tracks</a></li>
+        <li><a href="#edit">Editing and undo</a></li>
+        <li><a href="#musicbrainz">MusicBrainz</a></li>
+        <li><a href="#checks">Consistency checks</a></li>
+        <li><a href="#save">Saving</a></li>
+        <li><a href="#home">Starting again: Home</a></li>
+        <li><a href="#keys">Keyboard and mouse</a></li>
+        <li><a href="#limits">Formats and limits</a></li>
+        <li><a href="#trouble">Troubleshooting</a></li>
+      </ol>
+  </nav>
+
+  <section id="what" class="card">
+    <h2><span class="n">1</span>What it does</h2>
+    <ul>
+      <li>Takes audio files saved by downloaders such as Spoticatch, SpotiSaver or spotdown: <b>MP3, FLAC, M4A, Ogg, Opus</b>.</li>
+      <li>Cleans file names and tags, works out track and disc numbers, and shows everything in a table you can edit, with help from <b>MusicBrainz</b> if you want it.</li>
+      <li>Checks that each album is consistent before saving.</li>
+      <li>Saves renamed, re-tagged <b>copies</b> in a ZIP, organised in album folders.</li>
+    </ul>
+    <p class="note">Your original files are never modified. Everything runs in your browser: files are not uploaded anywhere, and only the MusicBrainz searches leave your computer.</p>
+  </section>
+
+  <section id="start" class="card">
+    <h2><span class="n">2</span>Quick start</h2>
+    <ol>
+      <li>On the start page, drop a file, a playlist folder or an artist folder (or use <b>Choose files</b> / <b>Choose folder</b>).</li>
+      <li>The table appears. MusicBrainz searches go on in the background; the status bar says <b>Ready</b> when they are done. You can work meanwhile.</li>
+      <li>Fix the <span class="red">red</span> cells; have a look at the <span class="orange">orange</span> ones.</li>
+      <li>Optional: choose a MusicBrainz release for each album, in the album header.</li>
+      <li>Press <b>Download ZIP</b> and unzip the file you get in Downloads.</li>
+      <li>Press <b>⌂ Home</b> and drop the next folder.</li>
+    </ol>
+  </section>
+
+  <section id="load" class="card">
+    <h2><span class="n">3</span>Loading files</h2>
+    <ul>
+      <li>Files are loaded <b>only from the start page</b>: by dropping them, or with <b>Choose files</b> / <b>Choose folder</b>.</li>
+      <li>On the table page, dropped files are ignored, to avoid mixing work. Press <b>⌂ Home</b> first.</li>
+    </ul>
+    <h3>The mode is recognised automatically</h3>
+    <table>
+      <tr><th>You load</th><th>Mode</th><th>Saved as</th></tr>
+      <tr><td>One file</td><td>Single file</td><td><code>Artist - Title - Year.mp3</code></td></tr>
+      <tr><td>A folder with the tracks directly inside</td><td>Playlist</td><td><code>Artist - Title - Year.mp3</code></td></tr>
+      <tr><td>A folder of album folders</td><td>Artist</td><td><code>Album - Year/NN - Title.mp3</code></td></tr>
+      <tr><td>An album folder holding only disc subfolders (<code>Disc 1</code>, <code>CD2</code>…)</td><td>Artist, one album</td><td>as above</td></tr>
+    </table>
+    <h3>Left out</h3>
+    <ul>
+      <li>Non-audio files (cover images, text files…).</li>
+      <li>In a playlist: files inside subfolders. Files outside the chosen folder.</li>
+      <li>The status bar tells you how many files were left out.</li>
+    </ul>
+  </section>
+
+  <section id="read" class="card">
+    <h2><span class="n">4</span>How names and tags are read</h2>
+    <h3>Cleaning (all modes)</h3>
+    <ul>
+      <li>Watermarks such as <code>[Spoticatch]</code>, <code>(SPOTISAVER)</code>, <code>spotdown.org</code> are removed.</li>
+      <li>Underscores become spaces.</li>
+    </ul>
+    <h3>Album and artist (artist mode)</h3>
+    <ul>
+      <li><b>Album</b>: the name of the album folder, which wins over the album tag of the files.</li>
+      <li>Folder names like <code>Album - Artist - Year</code> also give the artist and the year.</li>
+      <li><b>Artist</b>: from the tags; otherwise from the folder.</li>
+      <li><b>Album Artist</b>: from the tags; otherwise the artist of the folder (not a track artist with a "feat.").</li>
+    </ul>
+    <h3>Title and track number</h3>
+    <p>Taken from the tags. When the tags do not have them, from the file name:</p>
+    <table>
+      <tr><th>File name</th><th>Track</th><th>Title</th></tr>
+      <tr><td><code>01 - Love Me.mp3</code></td><td>1</td><td>Love Me</td></tr>
+      <tr><td><code>2-05 - Love Me.mp3</code></td><td>5, disc 2</td><td>Love Me</td></tr>
+      <tr><td><code>JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3</code></td><td>1</td><td>Love Me (what follows " - " is dropped)</td></tr>
+    </table>
+    <h3>Disc number (artist mode)</h3>
+    <ol>
+      <li>From a disc subfolder of the album: <code>Disc 1</code>, <code>Disco 2</code>, <code>CD2</code>, <code>Disk 1</code>, <code>CD1 - Bonus</code>…</li>
+      <li>Otherwise from the file name: <code>2-05 - Title</code>.</li>
+      <li>Otherwise from the tags: <code>1/2</code>.</li>
+    </ol>
+    <ul>
+      <li>An album is <b>multi-disc</b> when it has two different disc numbers, or when its tags say it has 2 discs or more (for example, you only have disc 2 of 2).</li>
+      <li>On single-disc albums the disc stays empty.</li>
+      <li>Tracks are sorted by disc, then by track number, as numbers (2 before 11).</li>
+    </ul>
+  </section>
+
+  <section id="table" class="card">
+    <h2><span class="n">5</span>The table</h2>
+    <ul>
+      <li>One row per track. In artist mode the rows are grouped under <b>album headers</b>: folder name, MusicBrainz release menu, number of problems and warnings.</li>
+      <li>Columns: File, Title, Artist, Album Artist, Album, Track and Disc (artist mode), Genre, Year, Comment, Source (MB) (playlist and single file), Reset.</li>
+      <li><b>●</b> after a file name: the row has been changed.</li>
+      <li><b>Bold row number</b> with a blue bar: the <b>active row</b> (see <a href="#select">6</a>).</li>
+      <li><span class="red">Red</span> / <span class="orange">orange</span> cell: hover it to read the reason (see <a href="#checks">9</a>).</li>
+    </ul>
+    <h3>Column width</h3>
+    <ul>
+      <li>Drag the thin line at the right edge of a column header.</li>
+      <li>The other columns move to the right; none of them shrinks. Scroll sideways if the table gets wider than the window.</li>
+      <li>Double-click the line: back to the initial width. Widths are remembered by the browser.</li>
+    </ul>
+  </section>
+
+  <section id="select" class="card">
+    <h2><span class="n">6</span>Selecting tracks</h2>
+    <table>
+      <tr><th>Action</th><th>Result</th></tr>
+      <tr><td>Click a row number (or the file name)</td><td>Selects that track only; it becomes the active row</td></tr>
+      <tr><td><kbd>Shift</kbd> + click</td><td>Selects from the active row to that row</td></tr>
+      <tr><td><kbd>Cmd</kbd> + click (<kbd>Ctrl</kbd> on Windows)</td><td>Adds or removes one track</td></tr>
+      <tr><td>Click an album name in its header</td><td>Selects every track of that album</td></tr>
+      <tr><td><kbd>Cmd</kbd> + <kbd>A</kbd> outside the cells</td><td>Selects every track</td></tr>
+      <tr><td>Click inside a cell</td><td>Makes that row the active row; the selection does not change</td></tr>
+    </table>
+    <p>Selected rows are shaded blue. The <b>active row</b> is the source for <b>⇩ selected</b>.</p>
+  </section>
+
+  <section id="edit" class="card">
+    <h2><span class="n">7</span>Editing and undo</h2>
+    <h3>Typing</h3>
+    <ul>
+      <li>Type in a cell, then confirm with <kbd>Enter</kbd> or by leaving the cell.</li>
+      <li><b>Multi-row edit</b>: if the row you edit is part of a selection, the value goes to every selected track.</li>
+    </ul>
+    <h3>⇩ selected</h3>
+    <ul>
+      <li>Button in the headers of Album Artist, Album, Genre and Year.</li>
+      <li>Copies the value of the <b>active row</b> into the <b>selected tracks only</b>.</li>
+      <li>Typical use: click the album name (selects its tracks), click inside the cell holding the right value, press ⇩ selected.</li>
+    </ul>
+    <h3>Reset</h3>
+    <ul>
+      <li><b>Reset</b> (end of a row): the row goes back to the values read from the file. In artist mode the album's MusicBrainz release is kept.</li>
+      <li><b>Reset all</b>: every row back to its original values; MusicBrainz choices cleared.</li>
+    </ul>
+    <h3>Undo</h3>
+    <ul>
+      <li><kbd>Cmd</kbd> + <kbd>Z</kbd> (<kbd>Ctrl</kbd> + <kbd>Z</kbd> on Windows) or the <b>↶ Undo</b> button: one step back at a time.</li>
+      <li>Covers edits, ⇩ selected, MusicBrainz choices, Reset, Reset all and "Resolved".</li>
+      <li>While you are still typing in a cell, <kbd>Cmd</kbd> + <kbd>Z</kbd> first undoes the typing.</li>
+      <li>Up to 200 steps; the history is cleared when you go back Home.</li>
+    </ul>
+    <h3>Clear embedded comments</h3>
+    <ul>
+      <li>Switch in the toolbar: the comments stored in the files are removed from the saved copies. Saving asks for confirmation.</li>
+    </ul>
+  </section>
+
+  <section id="musicbrainz" class="card">
+    <h2><span class="n">8</span>MusicBrainz</h2>
+    <ul>
+      <li>Searches start by themselves after loading, about one per second; the status bar shows the progress.</li>
+      <li>Nothing changes until you choose something; "original" undoes a choice, and so does Undo.</li>
+    </ul>
+    <h3>Artist mode: one release per album</h3>
+    <ul>
+      <li>Menu in each album header. Each entry shows: number, title, artist, year, number of tracks, format, country.</li>
+      <li>Choosing a release sets <b>album, year and album artist</b> on every track of the album, and the <b>title and artist</b> of each track matched by disc and track number. Tracks without a match keep theirs.</li>
+    </ul>
+    <h3>Playlist and single file: one choice per track</h3>
+    <ul>
+      <li>Menu <b>Source (MB)</b> on each row: sets title, artist, album and year of that track.</li>
+    </ul>
+    <p class="note">Only the fields MusicBrainz provides change: your other edits (genre, comment…) stay.</p>
+  </section>
+
+  <section id="checks" class="card">
+    <h2><span class="n">9</span>Consistency checks</h2>
+    <ul>
+      <li>They run all the time. The indicator in the toolbar shows <b>All consistent</b>, or the number of problems and warnings; click it to see the list.</li>
+      <li>In the list, click an item to select its tracks: one edit then fixes all of them.</li>
+    </ul>
+    <h3><span class="red">Problems</span>: they block saving</h3>
+    <ul>
+      <li>Within an album (artist mode): Album, Year, Album Artist or Genre differ between tracks.</li>
+      <li>A track number is missing, or the same number appears twice on the same disc.</li>
+      <li>The disc number is on some tracks only.</li>
+      <li>A title is empty (all modes).</li>
+    </ul>
+    <h3><span class="orange">Warnings</span>: they do not block saving</h3>
+    <ul>
+      <li>Album Artist differs between the albums of the artist folder (collaboration albums happen).</li>
+      <li>Artist does not contain the Album Artist (featurings like "Daft Punk feat. Pharrell Williams" are fine).</li>
+      <li>Two albums would be saved into the same folder.</li>
+      <li>Gaps in the track numbering: the album may be incomplete.</li>
+      <li>The same file name twice in a playlist ((2), (3)… are added).</li>
+    </ul>
+    <h3>Resolved</h3>
+    <ul>
+      <li>Each warning has a <b>Resolved</b> button: it hides the warning once you have checked it.</li>
+      <li><kbd>Cmd</kbd> + <kbd>Z</kbd> brings it back; it also comes back by itself if the situation changes.</li>
+      <li>Problems cannot be dismissed: fix them.</li>
+    </ul>
+    <p class="note">Compilations (Album Artist "Various Artists"): genre and artist are not checked.</p>
+  </section>
+
+  <section id="save" class="card">
+    <h2><span class="n">10</span>Saving</h2>
+    <ol>
+      <li>Press <b>Download ZIP</b>.</li>
+      <li>If there are problems, the list opens and nothing is saved. If there are only warnings, or comments to remove, confirm with <b>Save anyway</b> / <b>Save</b>.</li>
+      <li>The ZIP <code>&lt;folder&gt; organized.zip</code> arrives in Downloads; open it to get the folders.</li>
+    </ol>
+    <table>
+      <tr><th>Mode</th><th>Inside the ZIP</th></tr>
+      <tr><td>Artist</td><td><code>Album - Year/NN - Title.mp3</code>; multi-disc: <code>Album - Year/1-05 - Title.mp3</code>, <code>2-01 - Title.mp3</code>, all in the same album folder</td></tr>
+      <tr><td>Playlist, single file</td><td><code>Artist - Title - Year.mp3</code></td></tr>
+    </table>
+    <ul>
+      <li>Tags written: title, artist, album artist, album, track, disc (the disc number only), genre, year, comment.</li>
+      <li>The same name twice gets <code>(2)</code>, <code>(3)</code>…</li>
+      <li>The ZIP is built in memory: with very large libraries (over 1–2 GB) work one artist at a time.</li>
+    </ul>
+  </section>
+
+  <section id="home" class="card">
+    <h2><span class="n">11</span>Starting again: Home</h2>
+    <ul>
+      <li><b>⌂ Home</b> (top left, on the table page) goes back to the start page, ready for the next folder.</li>
+      <li>If some changes have not been saved to a ZIP yet, it asks before discarding them.</li>
+      <li>The "Clear embedded comments" switch and the column widths stay as you left them.</li>
+    </ul>
+  </section>
+
+  <section id="keys" class="card">
+    <h2><span class="n">12</span>Keyboard and mouse</h2>
+    <table>
+      <tr><th>Keys / mouse</th><th>Action</th></tr>
+      <tr><td><kbd>Cmd</kbd> + <kbd>Z</kbd> · <kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>Undo</td></tr>
+      <tr><td><kbd>Cmd</kbd> + <kbd>A</kbd> · <kbd>Ctrl</kbd> + <kbd>A</kbd> (outside the cells)</td><td>Select every track</td></tr>
+      <tr><td><kbd>Enter</kbd>, or leaving the cell</td><td>Confirm a typed value</td></tr>
+      <tr><td><kbd>Shift</kbd> + click on a row number</td><td>Select a range</td></tr>
+      <tr><td><kbd>Cmd</kbd> / <kbd>Ctrl</kbd> + click on a row number</td><td>Add or remove a track</td></tr>
+      <tr><td>Click an album name</td><td>Select the album's tracks</td></tr>
+      <tr><td>Drag a header edge · double-click it</td><td>Resize a column · initial width</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Close the checks window</td></tr>
+    </table>
+  </section>
+
+  <section id="limits" class="card">
+    <h2><span class="n">13</span>Formats and limits</h2>
+    <ul>
+      <li><b>MP3</b>: saved with a fresh ID3v2.3 tag holding the table fields, the first comment and the cover. Other frames (lyrics, play counts…) are not carried over.</li>
+      <li><b>FLAC, M4A, Ogg, Opus</b>: handled by ffmpeg inside the browser (about 30 MB, downloaded the first time it is needed). The audio is copied, never re-encoded; tags not shown in the table (ReplayGain, cover…) are kept. Track totals such as "3/12" become "3".</li>
+      <li>File names cannot restore apostrophes and similar characters ("This Aint Love"): fix them by hand, or with a MusicBrainz release.</li>
+      <li>MusicBrainz answers about one request per second: big artist folders take a while.</li>
+    </ul>
+  </section>
+
+  <section id="trouble" class="card">
+    <h2><span class="n">14</span>Troubleshooting</h2>
+    <table>
+      <tr><th>What happens</th><th>What to do</th></tr>
+      <tr><td>The app looks like an older version</td><td>Check the version next to the app name. If it is not the latest, reload with <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>).</td></tr>
+      <tr><td>Dropped files are not loaded</td><td>You are on the table page: press <b>⌂ Home</b>, then drop them.</td></tr>
+      <tr><td>Download ZIP opens a list instead of saving</td><td>There are red problems: click each one to select its tracks and fix them.</td></tr>
+      <tr><td>A track has no number, or the wrong one</td><td>Type it in the Track column; check the file name patterns in <a href="#read">4</a>.</td></tr>
+      <tr><td>An album was split into two folders</td><td>Album or Year differ between tracks: the checks list shows which ones.</td></tr>
+      <tr><td>The MusicBrainz menu says "no results"</td><td>Fix the album name or the artist and load the folder again, or edit by hand.</td></tr>
+    </table>
+    <p class="note">Install as an app: Chrome and Edge offer "Install" for this page in their menu; Safari on macOS can add it to the Dock. The app keeps its icon there.</p>
+  </section>
+
+  <footer>This guide is updated together with the app.</footer>
+</div>
+<script type="module">
+  import { VERSION } from './js/version.js';
+  document.getElementById('app-version').textContent = `v${VERSION}`;
+</script>
+</body>
+</html>

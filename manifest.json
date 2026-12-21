@@ -1,8 +1,8 @@
 {
   "name": "MP3 Metadata Organizer",
   "short_name": "MP3 Organizer",
-  "description": "Pulisci nomi e tag dei file audio, correggi con MusicBrainz, salva copie in ordine.",
-  "lang": "it",
+  "description": "Clean up audio file names and tags, fix them with MusicBrainz, save tidy copies.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

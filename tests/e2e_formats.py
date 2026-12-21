@@ -1,6 +1,6 @@
 """End-to-end check for FLAC / Ogg / Opus / M4A through ffmpeg.wasm in headless Chrome.
 
-1. Playlist of the four formats: tags read, "⇩ selezionate" on Genere, comments cleared, untouched tags kept.
+1. Playlist of the four formats: tags read, "⇩ selected" on Genre, comments cleared, untouched tags kept.
 2. Artist folder with multi-disc FLAC and M4A albums whose disc number is only in the tags:
    files named 1-01 / 2-01, disc tag written as the disc number only (no total).
 
@@ -29,7 +29,7 @@ def table(page):
 
 
 def wait_ready(page):
-    page.wait_for_function("document.getElementById('status').textContent.startsWith('Pronto')", timeout=240000)
+    page.wait_for_function("document.getElementById('status').textContent.startsWith('Ready')", timeout=240000)
 
 
 def main():
@@ -76,15 +76,15 @@ def main():
             genre.fill('Rock'); genre.dispatch_event('change')
             page.locator('#table tbody td.num').first.click()                   # select all four rows,
             page.locator('#table tbody td.num').last.click(modifiers=['Shift'])  # the first stays active
-            page.click('th:has-text("Genere") button')
+            page.click('th:has-text("Genre") button')
             page.check('#clear-comments')
             page.click('#save-zip')
             page.wait_for_selector('#issues-dialog[open]')
-            assert 'commenti' in page.inner_text('#dlg-note')
+            assert 'comments' in page.inner_text('#dlg-note')
             with page.expect_download(timeout=240000) as dl:
                 page.click('#dlg-ok')
             out1 = os.path.join(tmp, 'playlist.zip'); dl.value.save_as(out1)
-            page.wait_for_function("document.getElementById('status').textContent.includes('salvati')", timeout=240000)
+            page.wait_for_function("document.getElementById('status').textContent.includes('saved')", timeout=240000)
             print(page.inner_text('#status'))
 
             # 2. Artist folder, discs only in the tags
@@ -94,11 +94,11 @@ def main():
             t = table(page)
             print(t)
             assert [t[n]['disc'] for n in ('01 - X.flac', '01 - Y.flac', '01 - P.m4a', '01 - Q.m4a')] == ['1', '2', '1', '2'], t
-            assert page.inner_text('#issues-pill') == 'Tutto coerente'
+            assert page.inner_text('#issues-pill') == 'All consistent'
             with page.expect_download(timeout=240000) as dl:
                 page.click('#save-zip')           # nothing to confirm: no dialog
             out2 = os.path.join(tmp, 'artist.zip'); dl.value.save_as(out2)
-            page.wait_for_function("document.getElementById('status').textContent.includes('salvati')", timeout=240000)
+            page.wait_for_function("document.getElementById('status').textContent.includes('saved')", timeout=240000)
             assert not errors, errors
             b.close()
 

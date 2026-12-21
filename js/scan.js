@@ -182,14 +182,14 @@ const RELEASE_KEYS = ['title', 'artist', 'albumartist', 'album', 'year'];
 
 export function mbOptions(row) {
   const n = row.mbCandidates.length;
-  return ['Originale', ...row.mbCandidates.map((c, i) => {
+  return ['Original', ...row.mbCandidates.map((c, i) => {
     const extra = [c.album, c.year ? `(${c.year})` : ''].filter(Boolean).join(' ');
     return `MusicBrainz ${i + 1}/${n}${extra ? ` · ${extra}` : ''}`;
   })];
 }
 
 export function releaseLabel(c, i) {
-  const bits = [c.title, c.artist, c.year || 's.d.', c.trackCount ? `${c.trackCount} tracce` : null,
+  const bits = [c.title, c.artist, c.year || 'no date', c.trackCount ? `${c.trackCount} tracks` : null,
                 c.format, c.country, c.disambiguation].filter(Boolean);
   return `${i + 1}. ${bits.join(' · ')}`;
 }

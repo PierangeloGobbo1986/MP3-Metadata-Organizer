@@ -1,4 +1,5 @@
 // Version shown next to the app name. Bump it with every published change
-// and add a line to the table in the "Versione" section of the README.
-export const VERSION = '1.9.0';
+// and add a line to the table in the "Version" section of the README, then
+// update guide.html where the change shows.
+export const VERSION = '1.10.0';
 export const VERSION_DATE = '2026-12-21';

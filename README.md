@@ -1,120 +1,124 @@
 # MP3 Metadata Organizer
 
-Web app per pulire, rinominare e correggere i tag di file MP3, FLAC, M4A, Ogg e Opus (download Spoticatch, SpotiSaver, spotdown e simili), con ricerca opzionale su MusicBrainz. Funziona interamente nel browser: i file non vengono caricati su nessun server e solo le ricerche su MusicBrainz escono dal computer. I file originali non vengono mai modificati: si ottengono copie in uno ZIP.
+Web app to clean up, rename and re-tag MP3, FLAC, M4A, Ogg and Opus files (downloads from Spoticatch, SpotiSaver, spotdown and similar), with optional help from MusicBrainz. It runs entirely in the browser: files are not uploaded anywhere, and only the MusicBrainz searches leave the computer. The original files are never modified: you get copies in a ZIP.
 
-È nata come traduzione in JavaScript dell'app desktop Python, conservata in `legacy/` solo come riferimento e non più mantenuta.
+**User guide:** [guide.html](guide.html), also opened by the **📖 Guide** button at the top right of the app. It explains every function step by step.
 
-## Uso
+The app started as a JavaScript port of a Python desktop app, kept in `legacy/` for reference only and no longer maintained.
 
-1. Apri la pagina pubblicata con GitHub Pages, oppure `index.html` da un server web locale (vedi *Sviluppo*).
-2. Trascina nella pagina un file, una cartella playlist o una cartella artista, oppure usa **File audio** e **Cartella**.
-3. Correggi la tabella. Se serve, scegli una fonte **MusicBrainz**: una release per album in modalità artista, un candidato per traccia nelle playlist.
-4. Risolvi le celle in rosso, controlla gli avvisi in arancione, poi premi **Scarica ZIP**.
-5. Premi **⌂ Home** per tornare alla pagina iniziale e trascinare la cartella successiva. Se ci sono modifiche non ancora salvate nello ZIP, viene chiesta conferma (lo stesso vale se trascini nuovi file sulla tabella).
+## Use
 
-Modalità riconosciute in automatico:
+1. Open the page published with GitHub Pages, or `index.html` from a local web server (see *Development*).
+2. On the start page, drop a file, a playlist folder or an artist folder, or use **Choose files** / **Choose folder**. Files are loaded only from the start page.
+3. Fix the table. If needed, choose a **MusicBrainz** source: one release per album in artist mode, one candidate per track in playlists.
+4. Fix the red cells, check the orange ones, then press **Download ZIP**.
+5. Press **⌂ Home** to go back to the start page and drop the next folder. If some changes have not been saved to a ZIP, Home asks first.
 
-| Input | Modalità | Nome del file in uscita |
+Modes, recognised automatically:
+
+| Input | Mode | Output file name |
 |---|---|---|
-| un solo file | file singolo | `Artista - Titolo - Anno.mp3` |
-| cartella con i brani direttamente dentro | playlist | `Artista - Titolo - Anno.mp3` |
-| cartella con sottocartelle album | artista | `Album - Anno/NN - Titolo.mp3` (`D-NN - Titolo` se multidisco) |
-| cartella album con sole sottocartelle disco (`Disco 1`, `CD2`) | artista, un album | come sopra |
+| one file | single file | `Artist - Title - Year.mp3` |
+| folder with the tracks directly inside | playlist | `Artist - Title - Year.mp3` |
+| folder of album folders | artist | `Album - Year/NN - Title.mp3` (`D-NN - Title` when multi-disc) |
+| album folder holding only disc subfolders (`Disc 1`, `CD2`) | artist, one album | as above |
 
-## Funzioni
+## Features
 
-### Lettura dei file
+### Reading the files
 
-- Pulizia dei watermark (`[Spoticatch]`, `(SPOTISAVER)`, `spotdown.org`, underscore) in tutte le modalità.
-- Il nome della cartella dell'album ha la priorità sul tag album dei file; l'artista viene dalla cartella dell'artista.
-- Numero di traccia e titolo letti dal nome del file quando i tag non li hanno. Nomi riconosciuti: `01 - Titolo`, `2-05 - Titolo` (disco 2, traccia 5) e `ARTISTA___01_Titolo_-_altro_128k`, tipico dei file salvati da alcuni downloader: in quest'ultimo caso il titolo è il testo tra il numero e il primo ` - `, e il resto (fonte, album, bitrate) viene scartato.
-- Numero di disco (solo in modalità artista), preso in quest'ordine da una sottocartella dell'album (`Disco 1`, `CD2`, `Disc 1`, `Disk 2`, `CD1 - Bonus`), dal nome del file (`2-05 - Titolo`) o dai tag (`1/2`). Un album è multidisco se ha almeno due dischi diversi, o se i tag indicano 2 dischi o più. In uscita tutti i dischi stanno nella cartella dell'album (`1-05 - Titolo`, `2-01 - Titolo`) e il tag disco contiene solo il numero del disco, senza il totale. Un disco scritto a mano in tabella viene sempre salvato.
-- Ordinamento numerico delle tracce (2 prima di 11).
+- Watermarks (`[Spoticatch]`, `(SPOTISAVER)`, `spotdown.org`, underscores) are removed in every mode.
+- The album folder name wins over the album tag of the files; the artist comes from the tags or from the artist folder.
+- Track number and title come from the tags, or from the file name when the tags lack them: `01 - Title`, `2-05 - Title` (disc 2, track 5) and `ARTIST___01_Title_-_anything_128k`, typical of some downloaders (the title is the text between the number and the first ` - `; the rest is dropped).
+- Disc number (artist mode), in this order: a disc subfolder of the album (`Disc 1`, `Disco 2`, `CD2`, `Disk 1`, `CD1 - Bonus`), the file name (`2-05 - Title`), the tags (`1/2`). An album is multi-disc when it has two different discs, or when its tags say 2 discs or more. All discs are saved in the album folder (`1-05 - Title`, `2-01 - Title`); the disc tag holds the disc number only. A disc typed in the table is always saved.
+- Tracks sorted numerically (2 before 11).
 
-### Modifica
+### Editing
 
-- **Selezione**: clic sul numero di riga per una traccia, Maiusc+clic per un intervallo, Cmd+clic (Ctrl+clic su Windows) per aggiungere o togliere una traccia. Clic sul nome di un album (nella sua intestazione) per tutte le sue tracce, Cmd+A fuori dalle celle per tutte le tracce.
-- **Modifica multipla**: un valore scritto in una cella di una traccia selezionata vale per tutte le tracce selezionate.
-- **⇩ selezionate** (intestazioni di Album Artist, Album, Genere, Anno): copia il valore della riga attiva, quella col numero in grassetto, nelle sole tracce selezionate.
-- **Annulla**: Cmd+Z (Ctrl+Z su Windows) o il pulsante **↶ Annulla** tornano indietro di un passo: modifiche, ⇩ selezionate, scelte MusicBrainz, Reset, Reset tutti, avvisi segnati come risolti. Mentre stai ancora scrivendo in una cella, Cmd+Z annulla prima la digitazione.
-- **Reset** per riga (in modalità artista mantiene la release scelta per l'album) e **Reset tutti**.
-- **Colonne allargabili**: trascina il bordo destro di un'intestazione; le altre colonne si spostano a destra senza restringersi. Doppio clic sul bordo per la larghezza iniziale. Le larghezze vengono ricordate dal browser.
+- **Selection**: click a row number for one track, Shift+click for a range, Cmd+click (Ctrl+click on Windows) to add or remove a track, click an album name for all its tracks, Cmd+A outside the cells for all tracks.
+- **Multi-row edit**: a value typed in a selected row goes to every selected track.
+- **⇩ selected** (headers of Album Artist, Album, Genre, Year): copies the value of the active row (bold number) into the selected tracks only.
+- **Undo**: Cmd+Z (Ctrl+Z) or **↶ Undo**, one step at a time: edits, ⇩ selected, MusicBrainz choices, Reset, Reset all, Resolved. While still typing in a cell, Cmd+Z first undoes the typing.
+- **Reset** per row (in artist mode the album's MusicBrainz release is kept) and **Reset all**.
+- **Resizable columns**: drag the right edge of a header; the other columns move right without shrinking. Double-click the edge for the initial width. Widths are remembered by the browser.
 
 ### MusicBrainz
 
-Ricerca automatica in background, una richiesta al secondo. In modalità artista si sceglie una release per album, nella sua intestazione: imposta album, anno e album artist su tutte le tracce, e titolo e artista di ogni traccia abbinati per disco e numero. Nelle playlist il menu **Fonte (MB)** è per traccia. In entrambi i casi la scelta cambia solo i campi forniti da MusicBrainz.
+Automatic searches in the background, one request per second. Artist mode: one release per album, chosen in the album header; it sets album, year and album artist on every track, and title and artist of each track matched by disc and track number. Playlists: the **Source (MB)** menu works per track. Only the fields provided by MusicBrainz change.
 
-### Controllo di coerenza
+### Consistency checks
 
-Attivo mentre lavori e prima del salvataggio. L'indicatore nella barra (`Tutto coerente`, oppure il numero di problemi e avvisi) apre l'elenco; un clic su una voce seleziona le tracce coinvolte, così una sola modifica le corregge tutte.
+Always on; the indicator in the toolbar opens the list, and clicking an item selects the tracks involved.
 
-- **Problemi** (rosso, bloccano il salvataggio), per ogni album in modalità artista: Album, Anno, Album Artist o Genere diversi tra le tracce; numero di traccia mancante o ripetuto sullo stesso disco; disco presente solo su alcune tracce; titolo vuoto.
-- **Avvisi** (arancione, non bloccano): Album Artist diverso tra album dello stesso artista, Artista che non contiene l'Album Artist (i featuring vanno bene), due album che finirebbero nella stessa cartella, tracce mancanti nella numerazione, nomi di file ripetuti nelle playlist. Ogni avviso ha il pulsante **Risolto**, che lo nasconde una volta controllato (Cmd+Z per ripristinarlo); se la situazione cambia, l'avviso torna.
-- Per le compilation (Album Artist "Various Artists") genere e artista non vengono controllati.
+- **Problems** (red, they block saving), within each album in artist mode: Album, Year, Album Artist or Genre differing between tracks; a missing or repeated track number on the same disc; a disc number on some tracks only; an empty title.
+- **Warnings** (orange, they do not block): Album Artist differing between albums, Artist not containing the Album Artist (featurings are fine), two albums saved into the same folder, gaps in the track numbering, the same file name twice in a playlist. Each warning has a **Resolved** button (Cmd+Z brings it back; the warning returns if the situation changes).
+- Compilations (Album Artist "Various Artists"): genre and artist are not checked.
 
-### Salvataggio
+### Saving
 
-**Scarica ZIP** crea un file ZIP con le copie rinominate e i tag corretti, già nelle cartelle degli album, e lo scarica nella cartella Download. Con **Pulisci commenti incorporati** attivo, i commenti dei file vengono tolti (con conferma). Lo ZIP viene costruito in memoria: per librerie molto grandi (oltre 1-2 GB) conviene lavorare un artista alla volta.
+**Download ZIP** builds a ZIP with the renamed, re-tagged copies, already in album folders, and downloads it. With **Clear embedded comments** on, the files' comments are removed (after confirmation). The ZIP is built in memory: for very large libraries (over 1–2 GB) work one artist at a time.
 
-## Formati e limiti
+## Formats and limits
 
-- **MP3**: lettura e scrittura diretta (ID3v2.3). Vengono conservati titolo, artista, album artist, album, traccia, disco, genere, anno, il primo commento e la copertina. Altri frame (testi, contatori, ecc.) non vengono mantenuti.
-- **FLAC, M4A, Ogg, Opus**: lettura e scrittura tramite ffmpeg compilato per il browser (WebAssembly). Il motore pesa circa 30 MB e viene scaricato solo la prima volta che serve. L'audio viene copiato, mai ricodificato, e i tag non toccati dalla tabella (ReplayGain, copertina, ecc.) restano. Il numero totale di tracce ("3/12") viene ridotto a "3". Ogni file passa dalla memoria del browser, quindi file molto grandi (centinaia di MB) possono essere lenti.
-- MusicBrainz: il browser non permette di inviare un `User-Agent` personalizzato, e le richieste sono limitate a una al secondo, quindi le cartelle artista grandi richiedono tempo.
+- **MP3**: read and written directly (ID3v2.3). Kept: title, artist, album artist, album, track, disc, genre, year, the first comment and the cover. Other frames (lyrics, play counts…) are not carried over.
+- **FLAC, M4A, Ogg, Opus**: read and written with ffmpeg compiled for the browser (WebAssembly), about 30 MB, downloaded the first time it is needed. The audio is copied, never re-encoded; tags not shown in the table (ReplayGain, cover…) are kept. Track totals ("3/12") become "3". Every file goes through the browser's memory, so very large files can be slow.
+- MusicBrainz: the browser cannot send a custom `User-Agent`, and requests are limited to one per second, so large artist folders take a while.
 
-## Versione
+## Version
 
-Il numero di versione compare accanto al nome dell'app (definito in `js/version.js`). Se non corrisponde all'ultima versione qui sotto, il browser sta usando file vecchi: ricarica con Cmd+Maiusc+R (Ctrl+Maiusc+R su Windows).
+The version number is shown next to the app name (set in `js/version.js`). If it does not match the latest version below, the browser is using old files: reload with Cmd+Shift+R (Ctrl+Shift+R on Windows).
 
-| Versione | Data | Novità |
+| Version | Date | Changes |
 |---|---|---|
-| 1.9.0 | 21/12/2026 | Pulsante Home al posto di File audio e Cartella, con conferma se ci sono modifiche non salvate |
-| 1.8.0 | 21/12/2026 | ⇩ solo sulle tracce selezionate; selezione di album e di tutte le tracce; Annulla (Cmd+Z); Risolto sugli avvisi; tolto Salva in cartella; codice riorganizzato in moduli |
-| 1.7.0 | 21/12/2026 | Colonne allargabili |
-| 1.6.0 | 21/12/2026 | Numero di versione accanto al nome dell'app |
-| 1.5.0 | 21/12/2026 | Lettura dei nomi tipo `ARTISTA___01_Titolo_-_altro_128k` |
-| 1.4.0 | 21/12/2026 | Tag disco con il solo numero del disco, senza il totale |
-| 1.3.0 | 21/12/2026 | Dischi da sottocartelle, nomi file e tag; controllo di coerenza con popup; MusicBrainz per album |
-| 1.2.0 | 21/12/2026 | Icona dell'app |
-| 1.1.0 | 21/12/2026 | FLAC, M4A, Ogg, Opus; nuova grafica |
-| 1.0.0 | 21/12/2026 | Prima versione web (MP3) |
+| 1.10.0 | 21/12/2026 | App, messages and README in English; user guide (guide.html) with a Guide button on both pages; files loaded only from the start page |
+| 1.9.0 | 21/12/2026 | Home button instead of the two file-picker buttons, with confirmation when changes are not saved |
+| 1.8.0 | 21/12/2026 | ⇩ only on the selected tracks; album and select-all selection; Undo (Cmd+Z); Resolved on warnings; Save to folder removed; code split into modules |
+| 1.7.0 | 21/12/2026 | Resizable columns |
+| 1.6.0 | 21/12/2026 | Version number next to the app name |
+| 1.5.0 | 21/12/2026 | File names like `ARTIST___01_Title_-_anything_128k` |
+| 1.4.0 | 21/12/2026 | Disc tag with the disc number only, no total |
+| 1.3.0 | 21/12/2026 | Discs from subfolders, file names and tags; consistency checks with dialog; MusicBrainz per album |
+| 1.2.0 | 21/12/2026 | App icon |
+| 1.1.0 | 21/12/2026 | FLAC, M4A, Ogg, Opus; new look |
+| 1.0.0 | 21/12/2026 | First web version (MP3) |
 
-## Sviluppo
+## Development
 
 ```
-python3 -m http.server 8000     # poi apri http://localhost:8000
-node --test tests/core.test.mjs # test della logica (Node 20 o più recente)
-python3 tests/e2e.py            # MP3: prova completa in Chrome (playwright, mutagen)
-python3 tests/e2e_formats.py    # FLAC, M4A, Ogg, Opus (serve anche ffmpeg)
+python3 -m http.server 8000     # then open http://localhost:8000
+node --test tests/core.test.mjs # logic tests (Node 20 or later)
+python3 tests/e2e.py            # MP3: full run in Chrome (playwright, mutagen)
+python3 tests/e2e_formats.py    # FLAC, M4A, Ogg, Opus (also needs ffmpeg)
 ```
 
-L'app non richiede build: sono file statici. Ad ogni modifica pubblicata si aggiornano `js/version.js` e la tabella *Versione*.
+No build step: the app is static files. With every published change, update `js/version.js`, the *Version* table above, this README and the guide (`guide.html`).
 
-### Struttura
+### Structure
 
-| File | Compito |
+| File | Role |
 |---|---|
-| `index.html`, `css/style.css` | Pagina e stile |
-| `js/app.js` | Avvio: caricamento dei file, Home, ricerche MusicBrainz, pulsanti, tastiera, drag and drop |
-| `js/state.js` | Stato condiviso della pagina e piccole funzioni di supporto |
-| `js/table.js` | Tabella: disegno, selezione, modifiche, ⇩ selezionate, larghezza colonne, evidenziazioni |
-| `js/issues.js` | Controllo di coerenza a schermo: indicatore, finestra, Risolto, conferma prima di salvare |
-| `js/history.js` | Annulla: ogni modifica passa da qui e può essere annullata |
-| `js/save.js` | Creazione e scaricamento dello ZIP |
-| `js/scan.js` | Logica: modalità, righe, dischi, scelte MusicBrainz, nomi e cartelle di uscita |
-| `js/validate.js` | Logica: regole del controllo di coerenza |
-| `js/core.js` | Logica: pulizia dei nomi, lettura di traccia, disco, titolo, cartelle |
-| `js/tags.js`, `js/ffmpeg.js` | Lettura e scrittura dei tag (MP3; FLAC, M4A, Ogg, Opus) |
-| `js/musicbrainz.js` | Ricerche su MusicBrainz, una al secondo |
-| `js/input.js` | File e cartelle da selettori e drag and drop |
-| `js/version.js` | Numero di versione |
+| `index.html`, `css/style.css` | Page and style |
+| `guide.html`, `css/guide.css` | User guide |
+| `js/app.js` | Start-up: loading files, Home, MusicBrainz searches, buttons, keyboard, drag and drop |
+| `js/state.js` | Shared state of the page and small helpers |
+| `js/table.js` | Table: drawing, selection, editing, ⇩ selected, column widths, highlights |
+| `js/issues.js` | Consistency checks on screen: indicator, dialog, Resolved, confirmation before saving |
+| `js/history.js` | Undo: every change goes through here and can be undone |
+| `js/save.js` | Building and downloading the ZIP |
+| `js/scan.js` | Logic: modes, rows, discs, MusicBrainz choices, output names and folders |
+| `js/validate.js` | Logic: consistency rules |
+| `js/core.js` | Logic: name cleaning; reading track, disc, title and folder names |
+| `js/tags.js`, `js/ffmpeg.js` | Reading and writing tags (MP3; FLAC, M4A, Ogg, Opus) |
+| `js/musicbrainz.js` | MusicBrainz searches, one per second |
+| `js/input.js` | Files and folders from pickers and drag and drop |
+| `js/version.js` | Version number |
 
-I moduli di logica (`core.js`, `scan.js`, `validate.js`, `history.js`) non usano il browser e sono coperti dai test Node. Le librerie in `vendor/` sono `browser-id3-writer`, `jsmediatags`, `JSZip` e `ffmpeg.wasm`; il nucleo di ffmpeg è GPL-2.0-or-later: vedi `vendor/NOTICE.md`.
+The logic modules (`core.js`, `scan.js`, `validate.js`, `history.js`) do not use the browser and are covered by the Node tests. The libraries in `vendor/` are `browser-id3-writer`, `jsmediatags`, `JSZip` and `ffmpeg.wasm`; the ffmpeg core is GPL-2.0-or-later: see `vendor/NOTICE.md`.
 
-### Icona e installazione
+### Icon and installation
 
-L'icona è in `icons/` (favicon, logo, icona per l'installazione). Grazie a `manifest.json`, Chrome ed Edge possono installare la pagina come app, e Safari su macOS può aggiungerla al Dock: in entrambi i casi compare questa icona.
+The icon is in `icons/` (favicon, logo, install icon). Thanks to `manifest.json`, Chrome and Edge can install the page as an app, and Safari on macOS can add it to the Dock: both show this icon.
 
-### Pubblicazione
+### Publishing
 
-Su GitHub: Settings → Pages → Source: Deploy from a branch → `main` / root.
+On GitHub: Settings → Pages → Source: Deploy from a branch → `main` / root.

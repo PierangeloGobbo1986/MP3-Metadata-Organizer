@@ -8,9 +8,9 @@ export const state = {
   rootName: '',          // name of the folder that was loaded (used for the ZIP name)
   rows: [],              // one per audio file, in table order (see scan.js)
   selected: new Set(),   // ids of the selected rows
-  active: null,          // id of the row last clicked or edited: the source for "⇩ selezionate"
-  issues: [],            // consistency issues on screen (warnings marked "Risolto" excluded)
-  dismissed: new Set(),  // ids of the warnings marked "Risolto"
+  active: null,          // id of the row last clicked or edited: the source for "⇩ selected"
+  issues: [],            // consistency issues on screen (warnings marked "Resolved" excluded)
+  dismissed: new Set(),  // ids of the warnings marked "Resolved"
   dirty: false,          // changes made since loading or since the last ZIP
 };
 

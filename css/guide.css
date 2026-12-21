@@ -1,0 +1,32 @@
+/* Guide page (guide.html). Builds on style.css: same colours, header and buttons. */
+
+.guide { max-width: 960px; margin: 0 auto; padding: 4px 28px 48px; }
+.guide .top { padding-left: 0; padding-right: 0; }
+.guide section { margin: 18px 0; padding: 20px 24px; }
+.guide h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-size: 20px; }
+.guide h2 .n { flex: none; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 999px; background: var(--blue);
+  font-size: 14px; line-height: 28px; text-align: center; }
+.guide h3 { margin: 16px 0 6px; font-size: 15px; }
+.guide p { margin: 6px 0; }
+.guide ul, .guide ol { margin: 6px 0; padding-left: 22px; }
+.guide li { margin: 3px 0; }
+.guide code { padding: 1px 5px; border-radius: 5px; background: #f1f5f9; font-size: 13px; }
+.guide kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px solid #cbd5e1; border-bottom-width: 2px;
+  border-radius: 5px; background: #fff; font: 600 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+.guide table { width: 100%; margin: 8px 0; border-collapse: collapse; table-layout: auto; }
+.guide th, .guide td { padding: 7px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.guide th { position: static; background: #f3f4f6; color: #374151; font-size: 12px; letter-spacing: .03em;
+  text-transform: uppercase; white-space: normal; }
+.guide .note { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--blue-soft); }
+.guide .red { color: #991b1b; font-weight: 700; }
+.guide .orange { color: #92400e; font-weight: 700; }
+
+/* Table of contents */
+.toc { margin: 18px 0; padding: 18px 24px; }
+.toc ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 20px; margin: 0; padding-left: 22px; }
+.toc a { color: #1e3a8a; text-decoration: none; }
+.toc a:hover { text-decoration: underline; }
+
+.guide footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: center; }
+
+@media (max-width: 720px) { .guide { padding: 4px 14px 32px; } .guide section { padding: 16px; } }
