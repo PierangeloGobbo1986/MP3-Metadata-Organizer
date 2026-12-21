@@ -123,6 +123,30 @@ def main():
             assert 'avvis' in pill and 'problem' not in pill
             assert page.locator('td.cell-warning input[data-key=artist]').count() == 1    # "Daft Pnuk"
 
+            # Resizable columns: widening "Titolo" moves the next columns right without shrinking any.
+            geometry = "() => ({ table: document.getElementById('table').getBoundingClientRect().width, cells: " \
+                       "[...document.querySelectorAll('#table thead th')].map(th => { const r = th.getBoundingClientRect(); return [r.left, r.width]; }) })"
+            before = page.evaluate(geometry)
+            handle = page.locator('#table thead th').nth(2).locator('.col-resize')
+            box = handle.bounding_box()
+            x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+            page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + 120, y, steps=6); page.mouse.up()
+            after = page.evaluate(geometry)
+            near = lambda a, b: abs(a - b) <= 1.5
+            assert near(after['table'], before['table'] + 120), (before['table'], after['table'])
+            assert near(after['cells'][2][1], before['cells'][2][1] + 120)
+            for i, ((l0, w0), (l1, w1)) in enumerate(zip(before['cells'], after['cells'])):
+                if i != 2:
+                    assert near(w0, w1), ('column shrank or grew', i, w0, w1)
+                if i > 2:
+                    assert near(l1, l0 + 120), ('column did not move right', i, l0, l1)
+            title_input = row(page, '01 - Alpha.mp3').locator('input[data-key=title]').bounding_box()['width']
+            assert title_input > before['cells'][2][1] + 100, title_input
+            assert '"title":330' in page.evaluate("localStorage.getItem('mp3-metadata-organizer.column-widths')")
+            page.screenshot(path='/tmp/e2e_resized.png')
+            handle.dblclick()
+            assert near(page.evaluate(geometry)['table'], before['table'])
+
             # A different year on one track blocks the save.
             edit(page, '02 - Song_2 (SPOTISAVER).mp3', 'year', '2009')
             assert 'cell-error' in row(page, '02 - Song_2 (SPOTISAVER).mp3').locator('input[data-key=year]').locator('xpath=..').get_attribute('class')

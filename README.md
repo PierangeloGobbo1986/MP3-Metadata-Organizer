@@ -30,6 +30,7 @@ Modalità riconosciute in automatico:
 - Controllo di coerenza, attivo mentre lavori e prima del salvataggio. In modalità artista, per ogni album: Album, Anno, Album Artist e Genere uguali su tutte le tracce, numeri di traccia presenti e non ripetuti, disco su tutte le tracce o su nessuna, titoli non vuoti. Questi problemi sono evidenziati in rosso e bloccano il salvataggio. Avvisi in arancione, che non bloccano: Album Artist diverso tra album, Artista che non contiene l'Album Artist (i featuring vanno bene), due album che finirebbero nella stessa cartella, tracce mancanti nella numerazione. Per le compilation (Album Artist "Various Artists") genere e artista non vengono controllati. L'indicatore nella barra apre l'elenco; un clic su un problema seleziona le tracce coinvolte, così una sola modifica le corregge tutte.
 - Selezione multipla con Maiusc o Cmd/Ctrl + clic sul numero di riga. Una modifica in una cella di una riga selezionata vale per tutte le righe selezionate (testo e commento).
 - Pulsante **⇩ tutti** nell'intestazione di Album Artist, Album, Genere e Anno: applica il valore della riga attiva a tutte le righe, di tutti gli album.
+- Colonne allargabili trascinando il bordo destro dell'intestazione: le altre colonne si spostano a destra senza restringersi. Doppio clic sul bordo per tornare alla larghezza iniziale. Le larghezze vengono ricordate dal browser.
 - **Reset** per riga (in modalità artista mantiene la release scelta per l'album) e **Reset tutti**.
 - Opzione **Pulisci commenti incorporati**, con conferma prima del salvataggio.
 - I file originali non vengono mai modificati: si ottengono copie.
@@ -37,7 +38,7 @@ Modalità riconosciute in automatico:
 ### Salvataggio
 
 - **Scarica ZIP** funziona in tutti i browser. Tutto lo ZIP viene costruito in memoria, quindi per librerie molto grandi (oltre 1-2 GB) conviene lavorare per artista.
-- **Salva in cartella** compare solo nei browser che supportano la File System Access API (Chrome, Edge). Scrive direttamente nella cartella scelta, senza passare dalla memoria.
+- **Salva in cartella** compare solo nei browser che supportano la File System Access API (Chrome, Edge). Scrive direttamente nella cartella scelta, senza passare dalla memoria. Se nella cartella esiste già un file con lo stesso nome, viene sovrascritto.
 
 ## Formati e limiti
 
@@ -62,6 +63,7 @@ Il numero di versione compare accanto al nome dell'app (definito in `js/version.
 
 | Versione | Data | Novità |
 |---|---|---|
+| 1.7.0 | 21/12/2026 | Colonne allargabili |
 | 1.6.0 | 21/12/2026 | Numero di versione accanto al nome dell'app |
 | 1.5.0 | 21/12/2026 | Lettura dei nomi tipo `ARTISTA___01_Titolo_-_altro_128k` |
 | 1.4.0 | 21/12/2026 | Tag disco con il solo numero del disco, senza il totale |

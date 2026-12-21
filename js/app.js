@@ -17,6 +17,16 @@ const NARROW = new Set(['track', 'disc', 'year']);
 const ARTIST_COLS = ['title', 'artist', 'albumartist', 'album', 'track', 'disc', 'genre', 'year'];
 const SIMPLE_COLS = ['title', 'artist', 'albumartist', 'album', 'genre', 'year'];
 
+// Column widths (px). Dragging a header edge changes one column: the table
+// grows and the columns on the right move, none of them shrinks.
+// Custom widths are remembered in this browser.
+const COL_DEFAULTS = { num: 48, file: 210, title: 210, artist: 170, albumartist: 190, album: 190,
+                       track: 82, disc: 72, genre: 150, year: 115, __comment: 200, __source: 240, __reset: 90 };
+const WIDTHS_KEY = 'mp3-metadata-organizer.column-widths';
+const colWidths = (() => { try { return JSON.parse(localStorage.getItem(WIDTHS_KEY)) || {}; } catch (_) { return {}; } })();
+const widthOf = key => colWidths[key] || COL_DEFAULTS[key] || 150;
+const saveWidths = () => { try { localStorage.setItem(WIDTHS_KEY, JSON.stringify(colWidths)); } catch (_) { /* private mode */ } };
+
 const setStatus = t => { $('status').textContent = t; };
 const isArtist = () => state.mode === 'artist';
 const albums = () => (state.structure && state.structure.albums) || [];
@@ -90,23 +100,39 @@ const headerFor = new Map();   // album index -> { tr, sel, badges }
 function renderTable() {
   trFor.clear(); tdFor.clear(); headerFor.clear();
   const cols = columns();
-  const head = $('table').tHead; head.innerHTML = '';
+  const keys = ['num', 'file', ...cols, '__comment', ...(isArtist() ? [] : ['__source']), '__reset'];
+  const table = $('table');
+  table.querySelector('colgroup')?.remove();
+  const colgroup = document.createElement('colgroup');
+  for (const k of keys) {
+    const col = document.createElement('col'); col.dataset.key = k; col.style.width = `${widthOf(k)}px`;
+    colgroup.append(col);
+  }
+  table.prepend(colgroup);
+  updateTableWidth();
+
+  const head = table.tHead; head.innerHTML = '';
   const hr = head.insertRow();
   const th = (txt, key) => {
     const c = document.createElement('th'); c.textContent = txt;
-    if (key && APPLY_ALL.has(key)) {
+    if (APPLY_ALL.has(key)) {
       const b = document.createElement('button'); b.textContent = '⇩ tutti';
       b.title = `Applica il valore della riga attiva a tutte le righe (${txt})`;
       b.onclick = () => applyToAll(key);
       c.append(b);
     }
+    const handle = document.createElement('span'); handle.className = 'col-resize';
+    handle.title = 'Trascina per allargare o stringere la colonna. Doppio clic: larghezza iniziale.';
+    handle.addEventListener('pointerdown', e => startResize(e, key, handle));
+    handle.addEventListener('dblclick', () => resetColWidth(key));
+    c.append(handle);
     hr.append(c);
   };
-  th('#'); th('File');
+  th('#', 'num'); th('File', 'file');
   cols.forEach(k => th(LABELS[k], k));
-  th('Commento');
-  if (!isArtist()) th('Fonte (MB)');
-  th('');
+  th('Commento', '__comment');
+  if (!isArtist()) th('Fonte (MB)', '__source');
+  th('', '__reset');
   const colCount = hr.cells.length;
 
   const body = $('table').tBodies[0]; body.innerHTML = '';
@@ -166,6 +192,42 @@ function albumHeader(ai, colCount) {
   inner.append(name, sel, badges); td.append(inner);
   headerFor.set(ai, { tr, sel, badges });
   return tr;
+}
+
+function setColWidth(key, width) {
+  const col = $('table').querySelector(`col[data-key="${key}"]`);
+  if (col) col.style.width = `${width}px`;
+  updateTableWidth();
+}
+
+// The table is exactly as wide as its columns, so a wider column never squeezes the others.
+function updateTableWidth() {
+  const total = [...$('table').querySelectorAll('col')].reduce((sum, c) => sum + parseFloat(c.style.width), 0);
+  $('table').style.width = `${total}px`;
+}
+
+function startResize(e, key, handle) {
+  e.preventDefault(); e.stopPropagation();
+  const startX = e.clientX, startWidth = widthOf(key);
+  handle.classList.add('active');
+  handle.setPointerCapture(e.pointerId);
+  const move = ev => { colWidths[key] = Math.max(40, Math.round(startWidth + ev.clientX - startX)); setColWidth(key, colWidths[key]); };
+  const end = () => {
+    handle.classList.remove('active');
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', end);
+    handle.removeEventListener('pointercancel', end);
+    saveWidths();
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+}
+
+function resetColWidth(key) {
+  delete colWidths[key];
+  setColWidth(key, widthOf(key));
+  saveWidths();
 }
 
 function syncAlbumHeader(ai) {
