@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MP3 Metadata Organizer</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>MP3 Metadata Organizer</h1>
+    <div class="actions">
+      <button id="pick-files" class="blue">File audio</button>
+      <button id="pick-folder" class="blue">Cartella</button>
+      <label class="check"><input type="checkbox" id="clear-comments"> Pulisci commenti incorporati</label>
+      <button id="reset-all" class="grey" disabled>Reset tutti</button>
+      <button id="save-zip" class="green" disabled>Scarica ZIP</button>
+      <button id="save-dir" class="green" disabled hidden>Salva in cartella</button>
+    </div>
+    <input type="file" id="file-input" accept=".mp3,audio/mpeg" multiple hidden>
+    <input type="file" id="folder-input" webkitdirectory hidden>
+  </header>
+
+  <div id="status" role="status">Trascina qui un file, una playlist o la cartella di un artista, oppure usa i pulsanti.</div>
+
+  <main>
+    <div id="dropzone">
+      <p><strong>Trascina qui</strong> un file MP3, una cartella playlist o una cartella artista (con le sottocartelle degli album).</p>
+      <p class="small">I file originali non vengono modificati: ottieni copie rinominate e con i tag corretti. Tutto avviene nel tuo browser. Solo le ricerche su MusicBrainz escono dal computer.</p>
+    </div>
+    <div id="table-wrap" hidden>
+      <table id="table"><thead></thead><tbody></tbody></table>
+    </div>
+  </main>
+
+  <script src="vendor/jsmediatags.min.js"></script>
+  <script src="vendor/jszip.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
