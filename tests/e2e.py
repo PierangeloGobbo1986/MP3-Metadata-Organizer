@@ -9,7 +9,7 @@ Run: python3 tests/e2e.py   (needs playwright, mutagen, Google Chrome)
 """
 import json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 from playwright.sync_api import sync_playwright
-from mutagen.id3 import ID3, TIT2, TALB, TPE1, TPOS, TRCK, COMM, APIC
+from mutagen.id3 import ID3, TIT2, TALB, TPE1, TPOS, TRCK, COMM, APIC, TXXX, TSSE
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRAME = b'\xff\xfb\x90\x00' + b'\x00' * 413
@@ -29,6 +29,11 @@ def make_mp3(path, **tags):
         t.add(COMM(encoding=3, lang='eng', desc='', text=tags['comment']))
     if tags.get('cover'):
         t.add(APIC(encoding=3, mime='image/png', type=3, desc='', data=PNG))
+    if tags.get('encoder_only'):          # like files converted from a stream: no title, no track
+        t.add(TXXX(encoding=3, desc='major_brand', text='dash'))
+        t.add(TSSE(encoding=3, text='Lavf62.12.102'))
+        t.save(path, v2_version=4)
+        return
     t.save(path, v2_version=3)
 
 
@@ -85,6 +90,10 @@ def main():
     ram = f'{art}/Random Access Memories - Daft Punk - 2013'  # disc only in the tags
     make_mp3(f'{ram}/01 - Give Life Back.mp3', disc='1/2', track='1')
     make_mp3(f'{ram}/01 - Horizon.mp3', disc='2/2', track='1')
+    joss = os.path.join(tmp, 'Joss Stone')                    # "ARTIST___01_Title_-_..." names, no tags
+    joss_names = ['JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3', 'JOSS_STONE___02_This_Aint_Love_-_DIG_IT_New_Roots_128k.mp3']
+    for name in joss_names:
+        make_mp3(f'{joss}/New Roots/{name}', encoder_only=True)
 
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '-d', ROOT],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -167,6 +176,21 @@ def main():
             assert len(t) == 3 and [t[n]['disc'] for n in ('01 - Alpha.mp3', '02 - Beta.mp3', '01 - Gamma.mp3')] == ['1', '1', '2'], t
             assert page.locator('tr.sep').count() == 1
             assert 'cartella album' in page.inner_text('#status')
+
+            # "ARTIST___01_Title_-_..." files without tags: track and title from the name,
+            # artist and album from the folders; consistent, so no dialog.
+            page.uncheck('#clear-comments')
+            page.set_input_files('#folder-input', joss)
+            wait_ready(page)
+            t = table(page)
+            assert [(t[n]['track'], t[n]['title'], t[n]['artist'], t[n]['album']) for n in joss_names] == [
+                ('1', 'Love Me', 'Joss Stone', 'New Roots'), ('2', 'This Aint Love', 'Joss Stone', 'New Roots')], t
+            assert page.inner_text('#issues-pill') == 'Tutto coerente'
+            with page.expect_download() as dl:
+                page.click('#save-zip')
+            out_joss = os.path.join(tmp, 'joss.zip')
+            dl.value.save_as(out_joss)
+            page.wait_for_function("document.getElementById('status').textContent.includes('salvati')")
             assert not errors, errors
             browser.close()
 
@@ -197,6 +221,14 @@ def main():
         tt = tags('Alive 2007 - 2007/2-05 - Titolo traccia.mp3')[0]
         assert (tt['TPOS'], tt['TRCK'], tt['TIT2']) == ('2', '5', 'Titolo traccia'), tt
         assert tags('Random Access Memories - 2013/2-01 - Horizon.mp3')[0]['TPOS'] == '2'
+
+        zj = zipfile.ZipFile(out_joss)
+        jn = sorted(n for n in zj.namelist() if not n.endswith('/'))
+        assert jn == ['New Roots/01 - Love Me.mp3', 'New Roots/02 - This Aint Love.mp3'], jn
+        dj = tempfile.mkdtemp(dir=tmp)
+        zj.extractall(dj)
+        love = ID3(os.path.join(dj, 'New Roots/01 - Love Me.mp3'))
+        assert (str(love['TIT2']), str(love['TRCK']), str(love['TPE1']), str(love['TALB'])) == ('Love Me', '1', 'Joss Stone', 'New Roots')
         print('E2E OK')
     finally:
         srv.terminate()

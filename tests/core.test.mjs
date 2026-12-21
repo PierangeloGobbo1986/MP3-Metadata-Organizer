@@ -39,6 +39,25 @@ test('extractDiscTrack', () => {
   assert.deepEqual(c.extractDiscTrackFromFilename('Title'), { disc: null, track: null, remainder: 'Title' });
 });
 
+test('parseTrackFileName: "ARTIST___01_Title_-_junk_128k" names', () => {
+  const p = n => c.parseTrackFileName(n);
+  assert.deepEqual(p('JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k'),
+    { scheme: 'prefixed', artist: 'JOSS STONE', disc: null, track: 1, title: 'Love Me' });
+  assert.equal(p('JOSS_STONE___02_This_Aint_Love_-_DIG_IT_New_Roots_128k').title, 'This Aint Love');
+  assert.deepEqual([p('ARTIST___1-03_Song_128k').disc, p('ARTIST___1-03_Song_128k').track, p('ARTIST___1-03_Song_128k').title], [1, 3, 'Song']);
+  assert.deepEqual([p('JOSS_STONE___Love_Me_-_x_128k').track, p('JOSS_STONE___Love_Me_-_x_128k').title], [null, 'Love Me']);
+  assert.deepEqual([p('50_CENT___01_In_Da_Club').track, p('50_CENT___01_In_Da_Club').title], [1, 'In Da Club']);
+});
+
+test('parseTrackFileName leaves the usual names as they were', () => {
+  const p = n => c.parseTrackFileName(n);
+  assert.deepEqual([p('01 - Title').track, p('01 - Title').title], [1, 'Title']);
+  assert.deepEqual([p('2-05 - Titolo traccia').disc, p('2-05 - Titolo traccia').track], [2, 5]);
+  assert.equal(p('01 - Song - Remastered 2011').title, 'Song - Remastered 2011');
+  assert.deepEqual([p('Paul Simon - 50 Ways to Leave Your Lover').track, p('Paul Simon - 50 Ways to Leave Your Lover').title],
+    [null, 'Paul Simon - 50 Ways to Leave Your Lover']);
+});
+
 test('parseArtistTitleYear', () => {
   assert.deepEqual(c.parseArtistTitleYear('A - B - 2019'), { artist: 'A', title: 'B', year: '2019' });
   assert.deepEqual(c.parseArtistTitleYear('A - B - C'), { artist: 'A', title: 'B - C', year: null });
@@ -182,6 +201,23 @@ test('artist rows: folder album wins, numeric sort, album artist from the folder
   assert.ok(rows.every(r => r.fields.album === 'Discover' && r.fields.year === '2001' && r.fields.disc === null));
   assert.ok(rows.every(r => r.fields.albumartist === 'Art'));
   assert.ok(paths(plan()).includes('Discover - 2001/01 - Song 1.mp3'));
+});
+
+test('artist folder of "ARTIST___01_Title_-_..." files: track and title from the name, artist and album from folders', async () => {
+  const names = ['JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3', 'JOSS_STONE___02_This_Aint_Love_-_DIG_IT_New_Roots_128k.mp3'];
+  const { rows, plan, issues } = await load(names.map(n => E('Joss Stone', 'New Roots', n)));
+  assert.deepEqual(rows.map(r => [r.fields.track, r.fields.title, r.fields.artist, r.fields.album]),
+    [[1, 'Love Me', 'Joss Stone', 'New Roots'], [2, 'This Aint Love', 'Joss Stone', 'New Roots']]);
+  assert.deepEqual(paths(plan()), ['New Roots/01 - Love Me.mp3', 'New Roots/02 - This Aint Love.mp3']);
+  assert.deepEqual(issues(), []);
+});
+
+test('playlist: the same names give artist and title; "Artist - Title" names unchanged', async () => {
+  const { rows } = await load([E('P', 'JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3'),
+    E('P', 'Paul Simon - 50 Ways to Leave Your Lover.mp3')]);
+  const byName = n => rows.find(r => r.entry.path.at(-1).startsWith(n)).fields;
+  assert.deepEqual([byName('JOSS').artist, byName('JOSS').title], ['JOSS STONE', 'Love Me']);
+  assert.deepEqual([byName('Paul').artist, byName('Paul').title], ['Paul Simon', '50 Ways to Leave Your Lover']);
 });
 
 // ---------- MusicBrainz ----------

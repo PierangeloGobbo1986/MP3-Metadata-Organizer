@@ -63,6 +63,45 @@ export function extractDiscTrackFromFilename(stem) {
   return { disc: null, track: null, remainder: stem };
 }
 
+// "ARTIST___01_Title_-_anything_128k" (files saved by stream/video downloaders):
+// artist, 2+ underscores, track number (or "1-01"), title up to the first " - ".
+// What follows the " - " (source, album, bitrate) changes from file to file and is dropped.
+const PREFIXED_NUMBERED_RE = /^(.+?)_{2,}(?:(\d{1,2})-)?(\d{1,3})[\s_.-]+(.+)$/;
+const PREFIXED_RE = /^(.+?)_{2,}(.+)$/;
+const BITRATE_RE = /[\s([-]*\b\d{2,3}\s?k(?:bps)?[)\]]?\s*$/i;
+
+function titleFromRest(rest) {
+  let t = rest.replace(/_/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  const cut = t.indexOf(' - ');
+  if (cut > 0) t = t.slice(0, cut);
+  return cleanWatermarks(t.replace(BITRATE_RE, '')) || null;
+}
+
+// Track number, disc and title from a file name without extension.
+// scheme: 'prefixed' ("ARTIST___01_Title_-_..."), 'leading' ("01 - Title", "2-05 - Title") or null.
+export function parseTrackFileName(stem) {
+  const raw = stem.replace(WATERMARK_RE, '').trim();
+  let m = raw.match(PREFIXED_NUMBERED_RE);
+  if (m) {
+    const title = titleFromRest(m[4]);
+    if (title) {
+      return { scheme: 'prefixed', artist: cleanWatermarks(m[1]) || null,
+               disc: m[2] ? parseInt(m[2], 10) : null, track: parseInt(m[3], 10), title };
+    }
+  }
+  const cleaned = cleanWatermarks(stem);
+  const lead = extractDiscTrackFromFilename(cleaned);
+  if (lead.track !== null) {
+    return { scheme: 'leading', artist: null, disc: lead.disc, track: lead.track, title: lead.remainder || cleaned };
+  }
+  m = raw.match(PREFIXED_RE);
+  if (m) {
+    const title = titleFromRest(m[2]);
+    if (title) return { scheme: 'prefixed', artist: cleanWatermarks(m[1]) || null, disc: null, track: null, title };
+  }
+  return { scheme: null, artist: null, disc: null, track: null, title: cleaned };
+}
+
 export function parseArtistTitleYear(stem) {
   stem = cleanWatermarks(stem);
   const parts = splitFields(stem);

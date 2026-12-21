@@ -22,9 +22,7 @@ function buildAlbum(folderName, files, depth) {
     // Disc from a "Disco 1" / "CD2" subfolder, else from a "2-05 - Title" file name.
     // The disc tag of the file is the last resort, read in buildArtistRows.
     let disc = e.path.length > depth + 2 ? core.detectCdSubfolder(e.path[depth + 1]) : null;
-    if (disc === null) {
-      disc = core.extractDiscTrackFromFilename(core.cleanWatermarks(core.splitExt(fileName(e))[0])).disc;
-    }
+    if (disc === null) disc = core.parseTrackFileName(core.splitExt(fileName(e))[0]).disc;
     album.discMap.set(e, disc);
     album.files.push(e);
   }
@@ -100,7 +98,10 @@ export async function buildSimpleRows(files, readTags, onProgress) {
     const f = normalizeTags(fields || {});
     const stem = core.splitExt(fileName(entry))[0];
     const cleaned = core.cleanWatermarks(stem);
-    const guess = core.parseArtistTitleYear(cleaned);
+    const named = core.parseTrackFileName(stem);
+    const guess = named.scheme === 'prefixed'
+      ? { artist: named.artist, title: named.title, year: null }
+      : core.parseArtistTitleYear(cleaned);
     if (!f.title) f.title = guess.title || cleaned;
     if (!f.artist) f.artist = guess.artist;
     if (!f.year) f.year = guess.year;
@@ -142,9 +143,8 @@ export async function buildArtistRows(structure, readTags, onProgress) {
 
     const albumRows = items.map(({ entry, tags, disc }) => {
       const f = normalizeTags(tags.fields || {});
-      const cleaned = core.cleanWatermarks(core.splitExt(fileName(entry))[0]);
-      const parsed = core.extractDiscTrackFromFilename(cleaned);
-      if (!f.title) f.title = parsed.remainder || cleaned;
+      const named = core.parseTrackFileName(core.splitExt(fileName(entry))[0]);
+      if (!f.title) f.title = named.title;
       f.title = core.cleanWatermarks(f.title);
       if (!f.artist) f.artist = artistGuess;
       f.album = albumTitle;
@@ -152,7 +152,7 @@ export async function buildArtistRows(structure, readTags, onProgress) {
       // not to a track artist that may carry a "feat.".
       if (!f.albumartist) f.albumartist = artistGuess || f.artist;
       if (!f.year) f.year = guess.year;
-      if (!f.track) f.track = parsed.track;
+      if (!f.track) f.track = named.track;
       f.disc = album.isMultiDisc ? (disc ?? 1) : null;
       cleanCommon(f);
       const row = makeRow(entry, f, tags.comment, tags.picture);
