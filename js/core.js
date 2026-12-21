@@ -1,7 +1,7 @@
 // core.js: pure text/filename logic, ported from legacy/mp3_core.py.
 // No DOM and no browser APIs here, so it can be unit tested with Node.
 
-export const SUPPORTED_EXTENSIONS = ['.mp3'];
+export const SUPPORTED_EXTENSIONS = ['.mp3', '.flac', '.ogg', '.opus', '.m4a', '.mp4'];
 
 const WATERMARK_RE = new RegExp([
   '\\[Spoticatch\\]', '\\(Spoticatch\\)', '\\[SPOTISAVER\\]', '\\(SPOTISAVER\\)',

@@ -1,6 +1,6 @@
 # MP3 Metadata Organizer
 
-Web app per pulire, rinominare e correggere i tag dei file MP3 (download Spoticatch, SpotiSaver, spotdown e simili), con ricerca opzionale su MusicBrainz. Funziona interamente nel browser: i file non vengono caricati su nessun server. Solo le ricerche su MusicBrainz escono dal computer.
+Web app per pulire, rinominare e correggere i tag di file MP3, FLAC, M4A, Ogg e Opus (download Spoticatch, SpotiSaver, spotdown e simili), con ricerca opzionale su MusicBrainz. Funziona interamente nel browser: i file non vengono caricati su nessun server. Solo le ricerche su MusicBrainz escono dal computer.
 
 È la traduzione in JavaScript dell'app desktop Python, conservata in `legacy/` come riferimento.
 
@@ -35,10 +35,10 @@ Modalità riconosciute in automatico:
 - **Scarica ZIP** funziona in tutti i browser. Tutto lo ZIP viene costruito in memoria, quindi per librerie molto grandi (oltre 1-2 GB) conviene lavorare per artista.
 - **Salva in cartella** compare solo nei browser che supportano la File System Access API (Chrome, Edge). Scrive direttamente nella cartella scelta, senza passare dalla memoria.
 
-## Limiti attuali
+## Formati e limiti
 
-- Solo MP3. FLAC, Ogg, Opus e M4A sono presenti nella versione Python e si possono aggiungere.
-- I tag vengono riscritti come ID3v2.3. Vengono conservati titolo, artista, album artist, album, traccia, disco, genere, anno, il primo commento e la copertina. Altri frame (testi, contatori, ecc.) non vengono mantenuti.
+- **MP3**: lettura e scrittura diretta (ID3v2.3). Vengono conservati titolo, artista, album artist, album, traccia, disco, genere, anno, il primo commento e la copertina. Altri frame (testi, contatori, ecc.) non vengono mantenuti.
+- **FLAC, M4A, Ogg, Opus**: lettura e scrittura tramite ffmpeg compilato per il browser (WebAssembly). Il motore pesa circa 30 MB e viene scaricato solo la prima volta che serve. L'audio viene copiato, mai ricodificato, e i tag non modificati (ReplayGain, copertina, ecc.) restano. Il numero totale di tracce ("3/12") viene ridotto a "3". Ogni file passa dalla memoria del browser, quindi file molto grandi (centinaia di MB) possono essere lenti.
 - Il browser non permette di impostare l'intestazione `User-Agent` con il tuo indirizzo email per MusicBrainz. Le richieste sono limitate a una al secondo, quindi le cartelle artista grandi richiedono tempo.
 
 ## Sviluppo
@@ -46,10 +46,11 @@ Modalità riconosciute in automatico:
 ```
 python3 -m http.server 8000     # poi apri http://localhost:8000
 node --test tests/core.test.mjs # test della logica
-python3 tests/e2e.py            # test completo in Chrome (playwright, mutagen)
+python3 tests/e2e.py            # MP3, test completo in Chrome (playwright, mutagen)
+python3 tests/e2e_formats.py    # FLAC, M4A, Ogg, Opus (serve anche ffmpeg)
 ```
 
-Struttura: `js/core.js` (pulizia e parsing), `js/scan.js` (modalità, righe, piano di salvataggio), `js/tags.js` (lettura e scrittura ID3), `js/musicbrainz.js`, `js/input.js` (drag and drop e selettori), `js/app.js` (interfaccia). Le librerie in `vendor/` sono `browser-id3-writer`, `jsmediatags` e `JSZip`, con le rispettive licenze.
+Struttura: `js/core.js` (pulizia e parsing), `js/scan.js` (modalità, righe, piano di salvataggio), `js/tags.js` (lettura e scrittura dei tag, MP3), `js/ffmpeg.js` (FLAC, M4A, Ogg, Opus), `js/musicbrainz.js`, `js/input.js` (drag and drop e selettori), `js/app.js` (interfaccia). Le librerie in `vendor/` sono `browser-id3-writer`, `jsmediatags`, `JSZip` e `ffmpeg.wasm`. Il nucleo di ffmpeg è GPL-2.0-or-later: vedi `vendor/NOTICE.md`.
 
 ### Pubblicazione
 

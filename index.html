@@ -4,31 +4,62 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MP3 Metadata Organizer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2393c5fd'/%3E%3Cpath d='M12 8v11.2a3.2 3.2 0 1 0 2 2.9V12.5l8-1.8v6.5a3.2 3.2 0 1 0 2 2.9V6z' fill='%23000'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header>
-    <h1>MP3 Metadata Organizer</h1>
-    <div class="actions">
-      <button id="pick-files" class="blue">File audio</button>
-      <button id="pick-folder" class="blue">Cartella</button>
-      <label class="check"><input type="checkbox" id="clear-comments"> Pulisci commenti incorporati</label>
-      <button id="reset-all" class="grey" disabled>Reset tutti</button>
-      <button id="save-zip" class="green" disabled>Scarica ZIP</button>
-      <button id="save-dir" class="green" disabled hidden>Salva in cartella</button>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#93c5fd"/><path d="M12 8v11.2a3.2 3.2 0 1 0 2 2.9V12.5l8-1.8v6.5a3.2 3.2 0 1 0 2 2.9V6z" fill="#000"/></svg>
+      <div>
+        <h1>MP3 Metadata Organizer</h1>
+        <p class="tagline">Pulisci nomi e tag, correggi con MusicBrainz, salva copie in ordine.</p>
+      </div>
     </div>
-    <input type="file" id="file-input" accept=".mp3,audio/mpeg" multiple hidden>
-    <input type="file" id="folder-input" webkitdirectory hidden>
+    <div class="formats" aria-label="Formati supportati">
+      <span>MP3</span><span>FLAC</span><span>M4A</span><span>OGG</span><span>OPUS</span>
+    </div>
   </header>
+
+  <section class="toolbar card">
+    <div class="group">
+      <button id="pick-files" class="btn blue">File audio</button>
+      <button id="pick-folder" class="btn blue">Cartella</button>
+    </div>
+    <label class="switch"><input type="checkbox" id="clear-comments"><span>Pulisci commenti incorporati</span></label>
+    <div class="group right">
+      <button id="reset-all" class="btn grey" disabled>Reset tutti</button>
+      <button id="save-zip" class="btn green" disabled>Scarica ZIP</button>
+      <button id="save-dir" class="btn green" disabled hidden>Salva in cartella</button>
+    </div>
+    <input type="file" id="file-input" accept=".mp3,.flac,.ogg,.opus,.m4a,.mp4,audio/*" multiple hidden>
+    <input type="file" id="folder-input" webkitdirectory hidden>
+  </section>
 
   <div id="status" role="status">Trascina qui un file, una playlist o la cartella di un artista, oppure usa i pulsanti.</div>
 
   <main>
-    <div id="dropzone">
-      <p><strong>Trascina qui</strong> un file MP3, una cartella playlist o una cartella artista (con le sottocartelle degli album).</p>
+    <section id="dropzone" class="card">
+      <svg class="drop-icon" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="6" y="14" width="52" height="40" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="2.5"/>
+        <path d="M6 24a8 8 0 0 1 8-8h12l5 6h19a8 8 0 0 1 8 8" fill="#dbeafe" stroke="#93c5fd" stroke-width="2.5"/>
+        <path d="M29 47V33l12-3v13" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="26" cy="47" r="3.4" fill="#000"/><circle cx="38" cy="43" r="3.4" fill="#000"/>
+      </svg>
+      <h2>Trascina qui la tua musica</h2>
+      <p>Un file, una playlist o la cartella di un artista con i suoi album.</p>
+      <div class="group center">
+        <button class="btn blue" data-pick="files">Scegli file</button>
+        <button class="btn blue" data-pick="folder">Scegli cartella</button>
+      </div>
+      <div class="modes">
+        <div><b>File singolo</b><span>Un solo brano: <i>Artista - Titolo - Anno</i></span></div>
+        <div><b>Playlist</b><span>Cartella di brani sciolti, senza struttura per album</span></div>
+        <div><b>Artista</b><span>Sottocartelle album, anche CD1 / CD2: <i>Album - Anno / NN - Titolo</i></span></div>
+      </div>
       <p class="small">I file originali non vengono modificati: ottieni copie rinominate e con i tag corretti. Tutto avviene nel tuo browser. Solo le ricerche su MusicBrainz escono dal computer.</p>
-    </div>
-    <div id="table-wrap" hidden>
+    </section>
+    <div id="table-wrap" class="card" hidden>
       <table id="table"><thead></thead><tbody></tbody></table>
     </div>
   </main>

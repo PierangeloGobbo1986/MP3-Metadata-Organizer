@@ -1,7 +1,7 @@
 // app.js: UI wiring. Table, multi-row edit, MusicBrainz in background, save.
 import * as core from './core.js';
 import * as scan from './scan.js';
-import { readTags, writeMp3 } from './tags.js';
+import { readTags, writeTags } from './tags.js';
 import { searchAlbumCandidates, searchRecordingCandidates } from './musicbrainz.js';
 import { entriesFromFileList, entriesFromDrop } from './input.js';
 
@@ -21,11 +21,12 @@ const columns = () => (state.mode === 'artist'
 // ---------- loading ----------
 async function load(entries) {
   const structure = scan.detectInput(entries);
-  if (!structure) { setStatus('Nessun file MP3 trovato. Per ora sono supportati solo i file .mp3.'); return; }
+  if (!structure) { setStatus('Nessun file audio supportato trovato (MP3, FLAC, Ogg, Opus, M4A).'); return; }
   const token = ++state.token;
   state.structure = structure; state.mode = structure.mode; state.rootName = structure.rootName || '';
   state.selected.clear(); state.active = null;
-  setStatus('Lettura dei tag in corso…');
+  const needsFf = entries.some(e => /\.(flac|ogg|opus|m4a|mp4)$/i.test(e.path.at(-1)));
+  setStatus(needsFf ? 'Caricamento del motore audio (circa 30 MB, solo la prima volta)…' : 'Lettura dei tag in corso…');
   const progress = n => setStatus(`Lettura dei tag: ${n} file…`);
   const rows = structure.mode === 'artist'
     ? await scan.buildArtistRows(structure, readTags, progress)
@@ -35,7 +36,7 @@ async function load(entries) {
   renderTable();
   for (const id of ['reset-all', 'save-zip', 'save-dir']) $(id).disabled = false;
   const names = { single: 'file singolo', playlist: 'playlist', artist: 'cartella artista' };
-  const skipped = structure.skipped ? `\n${structure.skipped} file non MP3 ignorati.` : '';
+  const skipped = structure.skipped ? `\n${structure.skipped} file non audio ignorati.` : '';
   setStatus(`Modalità: ${names[structure.mode]}, ${rows.length} tracce.${skipped}\nRicerca su MusicBrainz in corso…`);
   lookupMusicBrainz(token);
 }
@@ -114,7 +115,7 @@ function renderTable() {
     sel.addEventListener('change', () => { scan.applyMb(row, Number(sel.value)); syncRow(row); });
     sc.append(sel);
     const rc = tr.insertCell(); const rb = document.createElement('button');
-    rb.textContent = 'Reset'; rb.className = 'grey';
+    rb.textContent = 'Reset'; rb.className = 'btn grey';
     rb.onclick = () => { scan.resetRow(row); syncRow(row); };
     rc.append(rb);
     for (const el of [num, fc]) el.addEventListener('click', e => onSelect(row, e));
@@ -200,7 +201,7 @@ async function processPlan(plan, sink) {
   for (const item of plan) {
     setStatus(`Scrittura ${written + errors.length + 1}/${plan.length}: ${item.path}`);
     try {
-      const blob = await writeMp3(item.row.entry.file, item.fields, clear ? '' : item.row.comment, item.row.picture);
+      const blob = await writeTags(item.row.entry, item.fields, clear ? '' : item.row.comment, item.row.picture);
       await sink(item.path, blob); written++;
     } catch (e) { errors.push(`${item.row.entry.path.at(-1)}: ${e.message}`); }
   }
@@ -250,6 +251,7 @@ $('folder-input').onchange = e => { load(entriesFromFileList(e.target.files)); e
 $('reset-all').onclick = () => { state.rows.forEach(r => { scan.resetRow(r); syncRow(r); }); setStatus('Tutte le righe sono state ripristinate.'); };
 $('save-zip').onclick = saveZip;
 $('save-dir').onclick = saveDir;
+document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => $(b.dataset.pick === 'files' ? 'file-input' : 'folder-input').click());
 if ('showDirectoryPicker' in window) $('save-dir').hidden = false;
 
 let dragDepth = 0;
