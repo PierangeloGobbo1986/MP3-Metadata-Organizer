@@ -2,7 +2,7 @@
 
 1. Playlist of the four formats: tags read, "tutti" on Genere, comments cleared, untouched tags kept.
 2. Artist folder with multi-disc FLAC and M4A albums whose disc number is only in the tags:
-   files named 1-01 / 2-01, DISCNUMBER + DISCTOTAL (FLAC) and disk (M4A) written.
+   files named 1-01 / 2-01, disc tag written as the disc number only (no total).
 
 Run: python3 tests/e2e_formats.py   (needs playwright, mutagen, ffmpeg, Google Chrome)
 """
@@ -120,11 +120,12 @@ def main():
         for name, disc in (('1-01 - X.flac', '1'), ('2-01 - Y.flac', '2')):
             f = FLAC(os.path.join(d2, 'Album One - 2010', name))
             print(name, dict(f.tags.items()))
-            assert f['discnumber'] == [disc] and f['disctotal'] == ['2'] and f['tracknumber'] == ['1'], dict(f.tags.items())
+            assert f['discnumber'] == [disc] and f['tracknumber'] == ['1'], dict(f.tags.items())
+            assert 'disctotal' not in f and 'totaldiscs' not in f, dict(f.tags.items())
         for name, disc in (('1-01 - P.m4a', 1), ('2-01 - Q.m4a', 2)):
             m = MP4(os.path.join(d2, 'Album Two - 2011', name))
             print(name, m.tags.get('disk'), m.tags.get('trkn'))
-            assert m['disk'] == [(disc, 2)], m.tags
+            assert m['disk'] == [(disc, 0)], m.tags
         print('E2E FORMATS OK')
     finally:
         srv.terminate()

@@ -58,7 +58,7 @@ async function writeMp3(file, fields, comment, picture) {
   set('TPE2', fields.albumartist);
   set('TALB', fields.album);
   if (fields.track) w.setFrame('TRCK', String(fields.track));
-  if (fields.disc) w.setFrame('TPOS', fields.discTotal ? `${fields.disc}/${fields.discTotal}` : String(fields.disc));
+  if (fields.disc) w.setFrame('TPOS', String(fields.disc));
   if (fields.genre) w.setFrame('TCON', [fields.genre]);
   if (/^\d{4}$/.test(fields.year || '')) w.setFrame('TYER', fields.year);
   if (comment) w.setFrame('COMM', { description: '', text: comment, language: 'eng' });

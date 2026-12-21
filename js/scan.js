@@ -237,18 +237,15 @@ export function resetRow(row, album) {
 // ---------- output ----------
 
 // Output plan: [{ row, path, wanted, fields }]. `path` is unique ("(2)" added
-// when needed), `wanted` is the name before that. fields.discTotal is set for
-// the disc tag ("1/2").
+// when needed), `wanted` is the name before that.
 export function planOutput(mode, rows, albums) {
   const used = new Set();
-  const discInfo = new Map();
+  // An album is multi-disc when it has two disc numbers, or when its tags said so ("2/2").
+  const multiDisc = new Map();
   if (mode === 'artist') {
     albums.forEach((album, ai) => {
       const discs = rows.filter(r => r.albumIdx === ai).map(r => core.toInt(r.fields.disc)).filter(d => d !== null);
-      discInfo.set(ai, {
-        multi: new Set(discs).size >= 2 || (album.discTotal || 0) >= 2,
-        total: Math.max(album.discTotal || 0, ...discs, 0) || null,
-      });
+      multiDisc.set(ai, new Set(discs).size >= 2 || (album.discTotal || 0) >= 2);
     });
   }
   return rows.map(row => {
@@ -257,14 +254,12 @@ export function planOutput(mode, rows, albums) {
     let wanted;
     if (mode === 'artist') {
       const album = albums[row.albumIdx];
-      const { multi, total } = discInfo.get(row.albumIdx);
       const dir = core.sanitizeFilename(
         `${f.album || album.folderName} - ${f.year || ''}`.replace(/^[ -]+|[ -]+$/g, ''));
       f.disc = core.toInt(f.disc);
-      f.discTotal = f.disc !== null ? total : null;
-      wanted = `${dir}/${core.buildTrackFilename(f.track, f.disc, f.title, multi, ext)}`;
+      wanted = `${dir}/${core.buildTrackFilename(f.track, f.disc, f.title, multiDisc.get(row.albumIdx), ext)}`;
     } else {
-      f.track = null; f.disc = null; f.discTotal = null;
+      f.track = null; f.disc = null;
       wanted = core.buildSingleFilename(f.artist, f.title, f.year, ext);
     }
     return { row, path: core.uniquePath(wanted, used), wanted, fields: f };

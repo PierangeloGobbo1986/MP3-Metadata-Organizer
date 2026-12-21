@@ -122,7 +122,7 @@ test('disc from "Disco 1" / "Disco 2" subfolders', async () => {
   assert.deepEqual(rows.map(r => [r.fields.disc, r.fields.track]), [[1, 1], [1, 2], [2, 1]]);
   const p = plan();
   assert.deepEqual(paths(p), ['Homework - 1997/1-01 - Alpha.mp3', 'Homework - 1997/1-02 - Beta.mp3', 'Homework - 1997/2-01 - Gamma.mp3']);
-  assert.deepEqual(p.map(x => [x.fields.disc, x.fields.discTotal]), [[1, 2], [1, 2], [2, 2]]);
+  assert.deepEqual(p.map(x => x.fields.disc), [1, 1, 2]);
 });
 
 test('disc from "2-05 - Title" file names, no subfolders', async () => {
@@ -149,7 +149,7 @@ test('only disc 2 of 2: still a multi-disc album', async () => {
   const { plan } = await load([E('Art', 'Alb', '01 - A.mp3')], { '01 - A.mp3': { disc: '2/2' } });
   const [p] = plan();
   assert.equal(p.path, 'Alb/2-01 - A.mp3');
-  assert.deepEqual([p.fields.disc, p.fields.discTotal], [2, 2]);
+  assert.equal(p.fields.disc, 2);
 });
 
 test('single-disc album: disc left empty, no prefix', async () => {
@@ -170,7 +170,7 @@ test('disc typed by hand is always saved', async () => {
   rows[0].fields.disc = '1'; rows[1].fields.disc = '1'; rows[2].fields.disc = '2';
   const p = plan();
   assert.deepEqual(paths(p), ['Alb/1-01 - A.mp3', 'Alb/1-02 - B.mp3', 'Alb/2-03 - C.mp3']);
-  assert.deepEqual(p.map(x => [x.fields.disc, x.fields.discTotal]), [[1, 2], [1, 2], [2, 2]]);
+  assert.deepEqual(p.map(x => x.fields.disc), [1, 1, 2]);
 });
 
 test('artist rows: folder album wins, numeric sort, album artist from the folder', async () => {

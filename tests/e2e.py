@@ -192,11 +192,11 @@ def main():
         assert not raw.getall('COMM'), 'comment should be cleared'
         assert raw.getall('APIC'), 'cover art should be preserved'
         beta = tags('Homework - 1997/1-02 - Beta.mp3')[0]
-        assert (beta['TPOS'], beta['TPE1'], beta['TPE2']) == ('1/2', 'Daft Punk feat. Romanthony', 'Daft Punk'), beta
-        assert tags('Homework - 1997/2-01 - Gamma.mp3')[0]['TPOS'] == '2/2'
+        assert (beta['TPOS'], beta['TPE1'], beta['TPE2']) == ('1', 'Daft Punk feat. Romanthony', 'Daft Punk'), beta
+        assert tags('Homework - 1997/2-01 - Gamma.mp3')[0]['TPOS'] == '2'
         tt = tags('Alive 2007 - 2007/2-05 - Titolo traccia.mp3')[0]
-        assert (tt['TPOS'], tt['TRCK'], tt['TIT2']) == ('2/2', '5', 'Titolo traccia'), tt
-        assert tags('Random Access Memories - 2013/2-01 - Horizon.mp3')[0]['TPOS'] == '2/2'
+        assert (tt['TPOS'], tt['TRCK'], tt['TIT2']) == ('2', '5', 'Titolo traccia'), tt
+        assert tags('Random Access Memories - 2013/2-01 - Horizon.mp3')[0]['TPOS'] == '2'
         print('E2E OK')
     finally:
         srv.terminate()
