@@ -34,9 +34,10 @@ function buildAlbum(folderName, files, depth) {
 }
 
 // Decide the mode and group the files. Returns null if nothing usable.
-//   loose files                        -> 'single' or 'playlist'
-//   folder with audio files directly in -> 'playlist'
-//   folder of album folders            -> 'artist'
+//   loose files                                   -> 'single' or 'playlist'
+//   folder with audio files directly inside only  -> 'playlist'
+//   folder of album folders                       -> 'artist'
+//   ... with loose tracks next to the album folders -> 'artist', loose tracks as `singles`
 //   album folder holding only disc subfolders (Disco 1, CD2...) -> 'artist' with one album
 export function detectInput(entries) {
   const audio = entries.filter(isAudio);
@@ -52,23 +53,25 @@ export function detectInput(entries) {
   const inRoot = audio.filter(e => e.path.length > 1 && e.path[0] === root);
   const outside = audio.length - inRoot.length;
   const direct = inRoot.filter(e => e.path.length === 2).sort(byName);
-  if (direct.length) {
-    return { mode: 'playlist', rootName: root, files: direct, skipped, excluded: audio.length - direct.length };
-  }
+  const nested = inRoot.filter(e => e.path.length > 2);
+  if (!nested.length) return { mode: 'playlist', rootName: root, files: direct, skipped, excluded: outside };
 
-  const subNames = [...new Set(inRoot.map(e => e.path[1]))].sort(numeric);
+  const subNames = [...new Set(nested.map(e => e.path[1]))].sort(numeric);
+  // Disc subfolders only: the folder is one album, loose files at its top included.
   if (subNames.every(n => core.detectCdSubfolder(n) !== null)) {
-    return { mode: 'artist', rootName: root, albumRoot: true, albums: [buildAlbum(root, inRoot, 0)],
+    return { mode: 'artist', rootName: root, albumRoot: true, singles: [], albums: [buildAlbum(root, inRoot, 0)],
              skipped, excluded: outside };
   }
-  const albums = subNames.map(n => buildAlbum(n, inRoot.filter(e => e.path[1] === n), 1));
-  return { mode: 'artist', rootName: root, albumRoot: false, albums, skipped, excluded: outside };
+  const albums = subNames.map(n => buildAlbum(n, nested.filter(e => e.path[1] === n), 1));
+  return { mode: 'artist', rootName: root, albumRoot: false, singles: direct, albums, skipped, excluded: outside };
 }
 
 let nextId = 1;
 
 // A table row: the values read from the file (original*) and the values being
 // edited, plus the MusicBrainz candidates for playlist / single-file rows.
+// albumIdx is the album of the row, or -1 for a loose track (playlist, single
+// file, or single track of an artist folder).
 function makeRow(entry, fields, comment, picture) {
   return {
     id: nextId++, entry,
@@ -95,26 +98,34 @@ function normalizeTags(fields) {
   return f;
 }
 
-// Playlist / single rows (title + artist guess from the filename).
+// Fields of a loose track: tags first, then the file name ("Artist - Title - Year",
+// "01 - Title", "ARTIST___01_Title_-_..."), then the fallbacks (artist from the
+// folder for single tracks, album "Unknown" in playlists). No track or disc.
+function looseTrackFields(entry, tagFields, fallback) {
+  const f = normalizeTags(tagFields);
+  const stem = core.splitExt(fileName(entry))[0];
+  const cleaned = core.cleanWatermarks(stem);
+  const named = core.parseTrackFileName(stem);
+  const guess = named.scheme === 'prefixed' ? { artist: named.artist, title: named.title, year: null }
+    : named.scheme === 'leading' ? { artist: null, title: named.title, year: null }
+    : core.parseArtistTitleYear(cleaned);
+  if (!f.title) f.title = guess.title || cleaned;
+  if (!f.artist) f.artist = fallback.artist || guess.artist;
+  if (!f.year) f.year = guess.year;
+  if (!f.albumartist) f.albumartist = f.artist;
+  if (!f.album) f.album = fallback.album;
+  cleanCommon(f);
+  f.track = null;
+  f.disc = null;
+  return f;
+}
+
+// Playlist / single-file rows.
 export async function buildSimpleRows(files, readTags, onProgress) {
   const rows = [];
   for (const entry of files) {
     const { fields, comment, picture } = await readTags(entry);
-    const f = normalizeTags(fields || {});
-    const stem = core.splitExt(fileName(entry))[0];
-    const cleaned = core.cleanWatermarks(stem);
-    const named = core.parseTrackFileName(stem);
-    const guess = named.scheme === 'prefixed'
-      ? { artist: named.artist, title: named.title, year: null }
-      : core.parseArtistTitleYear(cleaned);
-    if (!f.title) f.title = guess.title || cleaned;
-    if (!f.artist) f.artist = guess.artist;
-    if (!f.year) f.year = guess.year;
-    if (!f.albumartist) f.albumartist = f.artist;
-    if (!f.album) f.album = 'Unknown';
-    cleanCommon(f);
-    f.track = null; f.disc = null;
-    rows.push(makeRow(entry, f, comment, picture));
+    rows.push(makeRow(entry, looseTrackFields(entry, fields || {}, { artist: null, album: 'Unknown' }), comment, picture));
     onProgress?.(rows.length);
   }
   return rows;
@@ -122,10 +133,17 @@ export async function buildSimpleRows(files, readTags, onProgress) {
 
 const sortKey = row => [core.toInt(row.fields.disc) ?? 0, core.toInt(row.fields.track) ?? Infinity];
 
-// Artist-folder rows. The album folder name always wins over existing album tags.
+// Artist-folder rows: the single tracks (loose files next to the album folders)
+// first, with the artist of the folder and the rest left to fill in; then the
+// albums, where the album folder name always wins over existing album tags.
 export async function buildArtistRows(structure, readTags, onProgress) {
   const rows = [];
   let done = 0;
+  for (const entry of structure.singles || []) {
+    const { fields, comment, picture } = await readTags(entry);
+    rows.push(makeRow(entry, looseTrackFields(entry, fields || {}, { artist: structure.rootName, album: null }), comment, picture));
+    onProgress?.(++done);
+  }
   for (let ai = 0; ai < structure.albums.length; ai++) {
     const album = structure.albums[ai];
     const guess = core.parseSpoticatchAlbumFolder(album.folderName);
@@ -257,13 +275,13 @@ export function planOutput(mode, rows, albums) {
     const ext = core.splitExt(fileName(row.entry))[1];
     const f = { ...row.fields };
     let wanted;
-    if (mode === 'artist') {
+    if (row.albumIdx >= 0) {             // album track: "Album - Year/NN - Title"
       const album = albums[row.albumIdx];
       const dir = core.sanitizeFilename(
         `${f.album || album.folderName} - ${f.year || ''}`.replace(/^[ -]+|[ -]+$/g, ''));
       f.disc = core.toInt(f.disc);
       wanted = `${dir}/${core.buildTrackFilename(f.track, f.disc, f.title, multiDisc.get(row.albumIdx), ext)}`;
-    } else {
+    } else {                             // loose track, at the top of the ZIP: "Artist - Title - Year"
       f.track = null; f.disc = null;
       wanted = core.buildSingleFilename(f.artist, f.title, f.year, ext);
     }

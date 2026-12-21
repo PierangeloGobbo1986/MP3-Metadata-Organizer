@@ -124,12 +124,17 @@ test('detectInput: an album folder with only disc subfolders is one album', () =
   assert.deepEqual(st.albums.map(a => a.folderName), ['Album - Artist - 2001']);
 });
 
-test('detectInput: files in unknown subfolders are kept, playlist subfolders are counted as excluded', () => {
+test('detectInput: files in unknown subfolders are kept; loose tracks next to album folders are single tracks', () => {
   const st = s.detectInput([E('Art', 'Alb', 'Bonus', '01 - X.mp3'), E('Art', 'Alb', '01 - A.mp3')]);
   assert.equal(st.albums[0].files.length, 2);
-  const pl = s.detectInput([E('P', 'a.mp3'), E('P', 'Sub', 'b.mp3')]);
-  assert.equal(pl.mode, 'playlist');
-  assert.equal(pl.excluded, 1);
+  const mixed = s.detectInput([E('Art', 'b.mp3'), E('Art', 'a.mp3'), E('Art', 'Alb', '01 - x.mp3'), E('Other', 'z.mp3')]);
+  assert.equal(mixed.mode, 'artist');
+  assert.deepEqual(mixed.singles.map(e => e.path.at(-1)), ['a.mp3', 'b.mp3']);
+  assert.deepEqual(mixed.albums.map(a => a.folderName), ['Alb']);
+  assert.equal(mixed.excluded, 1);
+  assert.equal(s.detectInput([E('P', 'a.mp3'), E('P', 'b.mp3')]).mode, 'playlist');
+  const albumWithBonus = s.detectInput([E('Alb', 'CD1', '01 - a.mp3'), E('Alb', 'CD2', '01 - b.mp3'), E('Alb', 'bonus.mp3')]);
+  assert.deepEqual([albumWithBonus.albumRoot, albumWithBonus.albums[0].files.length, albumWithBonus.singles.length], [true, 3, 0]);
 });
 
 // ---------- disc numbers ----------
@@ -220,6 +225,26 @@ test('playlist: the same names give artist and title; "Artist - Title" names unc
   const byName = n => rows.find(r => r.entry.path.at(-1).startsWith(n)).fields;
   assert.deepEqual([byName('JOSS').artist, byName('JOSS').title], ['JOSS STONE', 'Love Me']);
   assert.deepEqual([byName('Paul').artist, byName('Paul').title], ['Paul Simon', '50 Ways to Leave Your Lover']);
+});
+
+test('single tracks: first in the table, artist from the folder, rest from tags or name, saved at the top of the ZIP', async () => {
+  const { rows, plan, issues } = await load([
+    E('Daft Punk', 'Daft Punk - One More Time.mp3'), E('Daft Punk', 'Aerodynamic.mp3'),
+    E('Daft Punk', 'Discovery - 2001', '01 - Digital Love.mp3'), E('Daft Punk', 'Discovery - 2001', '02 - Too Long.mp3'),
+  ], { 'Aerodynamic.mp3': { genre: 'House', year: '2001' } });
+  const singles = rows.filter(r => r.albumIdx < 0);
+  assert.deepEqual(rows.slice(0, 2).map(r => r.albumIdx), [-1, -1]);
+  assert.deepEqual(singles.map(r => [r.fields.title, r.fields.artist, r.fields.album, r.fields.track, r.fields.disc]),
+    [['Aerodynamic', 'Daft Punk', null, null, null], ['One More Time', 'Daft Punk', null, null, null]]);
+  assert.equal(singles[0].fields.genre, 'House');
+  assert.deepEqual(paths(plan()), ['Daft Punk - Aerodynamic - 2001.mp3', 'Daft Punk - One More Time.mp3',
+    'Discovery - 2001/01 - Digital Love.mp3', 'Discovery - 2001/02 - Too Long.mp3']);
+  assert.deepEqual(issues(), []);
+  singles[0].fields.title = '';
+  singles[1].fields.title = 'Same'; rows[2].fields.title = 'Same';
+  const found = issues();
+  assert.ok(found.some(i => i.scope === 'singles' && i.level === 'error' && /Empty title on 1 track/.test(i.message)));
+  assert.ok(!found.some(i => /same folder/.test(i.message)));
 });
 
 // ---------- MusicBrainz ----------

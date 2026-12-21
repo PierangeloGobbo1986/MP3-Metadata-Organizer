@@ -13,10 +13,14 @@ const SIMPLE_COLS = ['title', 'artist', 'albumartist', 'album', 'genre', 'year']
 // Columns whose header has the "⇩ selected" button.
 const COPY_DOWN = new Set(['albumartist', 'album', 'genre', 'year']);
 
-// Filled by renderTable: row id -> <tr>, "rowId:key" -> <td>, album index -> header parts.
+// Filled by renderTable: row id -> <tr>, "rowId:key" -> <td>,
+// section header parts by album index (or 'singles' for the single tracks).
 const trFor = new Map();
 const tdFor = new Map();
 const headerFor = new Map();
+
+// Loose tracks (single tracks of an artist folder) have no track and disc numbers.
+const hasCell = (row, key) => row.albumIdx >= 0 || (key !== 'track' && key !== 'disc');
 const rowById = id => state.rows.find(r => r.id === id);
 
 // ---------- column widths ----------
@@ -84,15 +88,24 @@ export function renderTable() {
   const table = $('table');
   renderColumns(table, keys);
   renderHeader(table, cols);
+  // Sections (artist mode): single tracks first, then one per album, each under a
+  // header row with a thick line. Colours: green for loose tracks, light blue for
+  // albums, two shades alternating from one track (green) or album (blue) to the next.
   const body = table.tBodies[0];
   body.innerHTML = '';
-  let lastAlbum = null;
+  let lastSection = null;
+  let looseCount = 0;
   state.rows.forEach((row, i) => {
-    if (isArtist() && row.albumIdx !== lastAlbum) {
-      lastAlbum = row.albumIdx;
-      body.append(albumHeader(row.albumIdx, keys.length));
+    const loose = row.albumIdx < 0;
+    const section = loose ? 'singles' : row.albumIdx;
+    if (isArtist() && section !== lastSection) {
+      lastSection = section;
+      body.append(loose ? singlesHeader(keys.length) : albumHeader(row.albumIdx, keys.length));
     }
-    body.append(rowElement(row, i, cols));
+    const tr = rowElement(row, i, cols);
+    const shade = (loose ? looseCount++ : row.albumIdx) % 2 ? 'shade-b' : 'shade-a';
+    tr.classList.add(loose ? 'tone-green' : 'tone-blue', shade);
+    body.append(tr);
     syncRow(row);
   });
   albums().forEach((_, ai) => syncAlbumHeader(ai));
@@ -168,6 +181,10 @@ function rowElement(row, index, cols) {
 
   for (const key of [...cols, '__comment']) {
     const td = tr.insertCell();
+    if (!hasCell(row, key)) {
+      td.className = 'na';
+      continue;
+    }
     tdFor.set(`${row.id}:${key}`, td);
     const input = document.createElement('input');
     input.type = 'text';
@@ -192,12 +209,37 @@ function rowElement(row, index, cols) {
   return tr;
 }
 
+// Header of the single tracks (artist mode): click the name to select them all.
+function singlesHeader(colCount) {
+  const tr = document.createElement('tr');
+  tr.className = 'sep sep-singles';
+  const td = tr.insertCell();
+  td.colSpan = colCount;
+  const inner = document.createElement('div');
+  inner.className = 'sep-inner';
+  const name = document.createElement('button');
+  name.type = 'button';
+  name.className = 'folder';
+  name.textContent = '♪ Single tracks';
+  name.title = 'Loose tracks next to the album folders: select them all';
+  name.onclick = () => selectRows(state.rows.filter(r => r.albumIdx < 0).map(r => r.id));
+  const hint = document.createElement('span');
+  hint.className = 'sep-hint';
+  hint.textContent = 'Artist from the folder; fill in the rest. Saved at the top of the ZIP as Artist - Title - Year.';
+  const badges = document.createElement('span');
+  badges.className = 'badges';
+  inner.append(name, hint, badges);
+  td.append(inner);
+  headerFor.set('singles', { tr, badges });
+  return tr;
+}
+
 // Album header row (artist mode): folder name (click = select its tracks),
 // MusicBrainz release menu for the whole album, problem / warning counts.
 function albumHeader(ai, colCount) {
   const album = albums()[ai];
   const tr = document.createElement('tr');
-  tr.className = 'sep';
+  tr.className = 'sep sep-album';
   const td = tr.insertCell();
   td.colSpan = colCount;
   const inner = document.createElement('div');
@@ -331,7 +373,7 @@ export function selectAll() {
 function onEdit(row, key, value) {
   const newValue = key === '__comment' ? value : (value.trim() === '' ? null : value);
   const targets = state.selected.size > 1 && state.selected.has(row.id)
-    ? state.rows.filter(r => state.selected.has(r.id)) : [row];
+    ? state.rows.filter(r => state.selected.has(r.id) && hasCell(r, key)) : [row];
   if (targets.every(r => storedValue(r, key) === String(newValue ?? ''))) return;
   change(() => {
     for (const r of targets) {
@@ -397,8 +439,8 @@ export function markIssues(issues) {
     td.classList.add(mark.error ? 'cell-error' : 'cell-warning');
     td.title = mark.messages.join('\n');
   }
-  for (const [ai, header] of headerFor) {
-    const own = issues.filter(i => i.scope === ai);
+  for (const [scope, header] of headerFor) {
+    const own = issues.filter(i => i.scope === scope);
     const errors = own.filter(i => i.level === 'error').length;
     const warnings = own.length - errors;
     header.badges.innerHTML = '';

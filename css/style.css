@@ -97,8 +97,14 @@ th button { margin-left: 6px; padding: 1px 7px; border: 1px solid rgba(0,0,0,.15
 .col-resize::after { content: ""; position: absolute; top: 25%; right: 3px; height: 50%; border-right: 2px solid #d1d5db; }
 .col-resize:hover::after, .col-resize.active::after { top: 0; height: 100%; border-right-color: var(--accent); }
 
-tbody tr:not(.sep):nth-child(even) td { background: #fafafa; }
-tbody tr:not(.sep):hover td { background: #f1f7ff; }
+/* Row colours: loose tracks green, album tracks light blue, two shades alternating
+   from one loose track, or one album, to the next (js/table.js adds the classes). */
+tbody tr.tone-green.shade-a td { background-color: #f0fdf4; }
+tbody tr.tone-green.shade-b td { background-color: #dcfce7; }
+tbody tr.tone-blue.shade-a td { background-color: #eff6ff; }
+tbody tr.tone-blue.shade-b td { background-color: #dbeafe; }
+tbody tr:not(.sep):hover td { box-shadow: inset 0 0 0 9999px rgba(15,23,42,.04); }
+td.na { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(15,23,42,.05) 6px 7px); }
 td input[type=text], td select { width: 100%; padding: 6px 7px; border: 1px solid transparent; border-radius: 7px;
   background: transparent; color: #000; font: inherit; }
 td input[type=text]:hover, td select:hover { border-color: #d1d5db; background: #fff; }
@@ -108,19 +114,22 @@ td.num, td.file { color: #374151; white-space: nowrap; cursor: pointer; user-sel
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.file { overflow: hidden; text-overflow: ellipsis; }
 td .btn { padding: 4px 12px; font-size: 12px; }
-tr.selected td { background: var(--blue-soft) !important; }
-tr.active td.num { color: #000; font-weight: 800; box-shadow: inset 3px 0 0 var(--accent); }
+tr.selected td { background-color: #c7d2fe !important; }
+tr.active td.num, tr.active:hover td.num { color: #000; font-weight: 800; box-shadow: inset 3px 0 0 var(--accent); }
 tr.changed td.file::after { content: " ●"; color: var(--accent); }
 /* Consistency marks: red = problem (blocks saving), orange = warning */
 td.cell-error input { border-color: #dc2626 !important; background: #fef2f2 !important; }
 td.cell-warning input { border-color: #f59e0b !important; background: #fffbeb !important; }
 
-/* Album header rows (artist mode) */
-.sep td { padding: 7px 10px; background: #eef2f7; font-weight: 700; }
+/* Section header rows (artist mode): single tracks, then one per album, each with a thick line on top */
+.sep td { padding: 7px 10px; border-top: 3px solid #94a3b8; background: #eef2f7; font-weight: 700; }
+.sep.sep-singles td { background: #bbf7d0; }
+.sep.sep-album td { background: #bfdbfe; }
+.sep-hint { color: #166534; font-size: 12px; font-weight: 500; }
 .sep-inner { position: sticky; left: 10px; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .sep .folder { margin: 0; padding: 2px 6px; border: none; border-radius: 6px; background: none; color: #000;
   font: inherit; font-weight: 700; cursor: pointer; }
-.sep .folder:hover { background: #dbe4f0; }
+.sep .folder:hover { background: rgba(255,255,255,.55); }
 .sep select.album-mb { width: 460px; max-width: 70vw; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 8px;
   background: #fff; color: #000; font: inherit; font-weight: 500; }
 .sep select.album-mb:disabled { background: #f9fafb; color: #6b7280; }

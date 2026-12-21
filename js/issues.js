@@ -6,7 +6,7 @@ import * as scan from './scan.js';
 import { validate } from './validate.js';
 import { change } from './history.js';
 import { markIssues, showIssueRows } from './table.js';
-import { state, $, albums, count } from './state.js';
+import { state, $, albums, isArtist, count } from './state.js';
 
 let dialog = null;   // { saving, clearCount, resolve } while the dialog is open
 
@@ -104,7 +104,9 @@ function issueCard(issue) {
   main.title = 'Select the tracks involved';
   const scope = document.createElement('span');
   scope.className = 'scope';
-  scope.textContent = issue.scope !== null ? `📁 ${albums()[issue.scope].folderName}` : 'All albums';
+  scope.textContent = issue.scope === null ? 'All albums'
+    : issue.scope === 'singles' ? (isArtist() ? '♪ Single tracks' : '♪ Tracks')
+    : `📁 ${albums()[issue.scope].folderName}`;
   main.append(scope, document.createTextNode(issue.message));
   main.onclick = () => closeDialog(false, issue);
   card.append(main);

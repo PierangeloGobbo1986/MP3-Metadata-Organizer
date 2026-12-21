@@ -47,7 +47,7 @@
       <li>Takes audio files saved by downloaders such as Spoticatch, SpotiSaver or spotdown: <b>MP3, FLAC, M4A, Ogg, Opus</b>.</li>
       <li>Cleans file names and tags, works out track and disc numbers, and shows everything in a table you can edit, with help from <b>MusicBrainz</b> if you want it.</li>
       <li>Checks that each album is consistent before saving.</li>
-      <li>Saves renamed, re-tagged <b>copies</b> in a ZIP, organised in album folders.</li>
+      <li>Saves renamed, re-tagged <b>copies</b> in a ZIP, organised in album folders; loose tracks of an artist folder stay next to them.</li>
     </ul>
     <p class="note">Your original files are never modified. Everything runs in your browser: files are not uploaded anywhere, and only the MusicBrainz searches leave your computer.</p>
   </section>
@@ -74,14 +74,15 @@
     <table>
       <tr><th>You load</th><th>Mode</th><th>Saved as</th></tr>
       <tr><td>One file</td><td>Single file</td><td><code>Artist - Title - Year.mp3</code></td></tr>
-      <tr><td>A folder with the tracks directly inside</td><td>Playlist</td><td><code>Artist - Title - Year.mp3</code></td></tr>
+      <tr><td>A folder with the tracks directly inside, and no subfolders with tracks</td><td>Playlist</td><td><code>Artist - Title - Year.mp3</code></td></tr>
       <tr><td>A folder of album folders</td><td>Artist</td><td><code>Album - Year/NN - Title.mp3</code></td></tr>
-      <tr><td>An album folder holding only disc subfolders (<code>Disc 1</code>, <code>CD2</code>…)</td><td>Artist, one album</td><td>as above</td></tr>
+      <tr><td>An album folder holding only disc subfolders (<code>Disc 1</code>, <code>CD2</code>…); loose files next to them belong to the album</td><td>Artist, one album</td><td>as above</td></tr>
+      <tr><td>A folder of album folders <b>plus loose tracks</b> next to them</td><td>Artist, with <b>single tracks</b></td><td>albums as above; single tracks <code>Artist - Title - Year.mp3</code>, at the top of the ZIP</td></tr>
     </table>
     <h3>Left out</h3>
     <ul>
       <li>Non-audio files (cover images, text files…).</li>
-      <li>In a playlist: files inside subfolders. Files outside the chosen folder.</li>
+      <li>Files outside the chosen folder (when you drop several things at once).</li>
       <li>The status bar tells you how many files were left out.</li>
     </ul>
   </section>
@@ -99,6 +100,13 @@
       <li>Folder names like <code>Album - Artist - Year</code> also give the artist and the year.</li>
       <li><b>Artist</b>: from the tags; otherwise from the folder.</li>
       <li><b>Album Artist</b>: from the tags; otherwise the artist of the folder (not a track artist with a "feat.").</li>
+    </ul>
+    <h3>Single tracks (artist mode)</h3>
+    <ul>
+      <li>Loose audio files directly in the artist folder, next to the album folders.</li>
+      <li><b>Artist</b>: from the tags; otherwise the name of the artist folder. <b>Title</b>: from the tags; otherwise from the file name.</li>
+      <li>Album, genre and year: from the tags when present; otherwise empty, for you to fill in.</li>
+      <li>No track or disc number, and no MusicBrainz search.</li>
     </ul>
     <h3>Title and track number</h3>
     <p>Taken from the tags. When the tags do not have them, from the file name:</p>
@@ -124,12 +132,21 @@
   <section id="table" class="card">
     <h2><span class="n">5</span>The table</h2>
     <ul>
-      <li>One row per track. In artist mode the rows are grouped under <b>album headers</b>: folder name, MusicBrainz release menu, number of problems and warnings.</li>
-      <li>Columns: File, Title, Artist, Album Artist, Album, Track and Disc (artist mode), Genre, Year, Comment, Source (MB) (playlist and single file), Reset.</li>
+      <li>One row per track. In artist mode the rows are grouped in sections: first the <b>single tracks</b>, under the <b>♪ Single tracks</b> header, then one section per album, under its <b>album header</b> (folder name, MusicBrainz release menu). Headers also show the number of problems and warnings.</li>
+      <li>A thick horizontal line separates the sections.</li>
+      <li>Columns: File, Title, Artist, Album Artist, Album, Track and Disc (album tracks only), Genre, Year, Comment, Source (MB) (playlist and single file), Reset.</li>
       <li><b>●</b> after a file name: the row has been changed.</li>
       <li><b>Bold row number</b> with a blue bar: the <b>active row</b> (see <a href="#select">6</a>).</li>
       <li><span class="red">Red</span> / <span class="orange">orange</span> cell: hover it to read the reason (see <a href="#checks">9</a>).</li>
     </ul>
+    <h3>Colours</h3>
+    <table>
+      <tr><th>Rows</th><th>Colour</th></tr>
+      <tr><td>Single tracks; playlist and single-file tracks</td><td><span class="swatch" style="background:#f0fdf4"></span><span class="swatch" style="background:#dcfce7"></span><b>Green</b>: lighter and darker shade alternating from one track to the next</td></tr>
+      <tr><td>Album tracks</td><td><span class="swatch" style="background:#eff6ff"></span><span class="swatch" style="background:#dbeafe"></span><b>Light blue</b>: lighter and darker shade alternating from one album to the next</td></tr>
+      <tr><td>Selected tracks</td><td><span class="swatch" style="background:#c7d2fe"></span>Lavender</td></tr>
+      <tr><td>Hatched cell</td><td>Not used (track and disc of a single track)</td></tr>
+    </table>
     <h3>Column width</h3>
     <ul>
       <li>Drag the thin line at the right edge of a column header.</li>
@@ -146,10 +163,11 @@
       <tr><td><kbd>Shift</kbd> + click</td><td>Selects from the active row to that row</td></tr>
       <tr><td><kbd>Cmd</kbd> + click (<kbd>Ctrl</kbd> on Windows)</td><td>Adds or removes one track</td></tr>
       <tr><td>Click an album name in its header</td><td>Selects every track of that album</td></tr>
+      <tr><td>Click <b>♪ Single tracks</b></td><td>Selects every single track</td></tr>
       <tr><td><kbd>Cmd</kbd> + <kbd>A</kbd> outside the cells</td><td>Selects every track</td></tr>
       <tr><td>Click inside a cell</td><td>Makes that row the active row; the selection does not change</td></tr>
     </table>
-    <p>Selected rows are shaded blue. The <b>active row</b> is the source for <b>⇩ selected</b>.</p>
+    <p>Selected rows turn lavender. The <b>active row</b> is the source for <b>⇩ selected</b>.</p>
   </section>
 
   <section id="edit" class="card">
@@ -157,7 +175,7 @@
     <h3>Typing</h3>
     <ul>
       <li>Type in a cell, then confirm with <kbd>Enter</kbd> or by leaving the cell.</li>
-      <li><b>Multi-row edit</b>: if the row you edit is part of a selection, the value goes to every selected track.</li>
+      <li><b>Multi-row edit</b>: if the row you edit is part of a selection, the value goes to every selected track. Track and disc numbers skip the single tracks.</li>
     </ul>
     <h3>⇩ selected</h3>
     <ul>
@@ -193,6 +211,7 @@
     <ul>
       <li>Menu in each album header. Each entry shows: number, title, artist, year, number of tracks, format, country.</li>
       <li>Choosing a release sets <b>album, year and album artist</b> on every track of the album, and the <b>title and artist</b> of each track matched by disc and track number. Tracks without a match keep theirs.</li>
+      <li>Single tracks are not searched: fill them in by hand.</li>
     </ul>
     <h3>Playlist and single file: one choice per track</h3>
     <ul>
@@ -205,14 +224,14 @@
     <h2><span class="n">9</span>Consistency checks</h2>
     <ul>
       <li>They run all the time. The indicator in the toolbar shows <b>All consistent</b>, or the number of problems and warnings; click it to see the list.</li>
-      <li>In the list, click an item to select its tracks: one edit then fixes all of them.</li>
+      <li>In the list, click an item to select its tracks: one edit then fixes all of them. Each item says where it is: an album (📁), the single tracks (♪) or the whole folder.</li>
     </ul>
     <h3><span class="red">Problems</span>: they block saving</h3>
     <ul>
       <li>Within an album (artist mode): Album, Year, Album Artist or Genre differ between tracks.</li>
       <li>A track number is missing, or the same number appears twice on the same disc.</li>
       <li>The disc number is on some tracks only.</li>
-      <li>A title is empty (all modes).</li>
+      <li>A title is empty (all modes, single tracks included).</li>
     </ul>
     <h3><span class="orange">Warnings</span>: they do not block saving</h3>
     <ul>
@@ -220,7 +239,7 @@
       <li>Artist does not contain the Album Artist (featurings like "Daft Punk feat. Pharrell Williams" are fine).</li>
       <li>Two albums would be saved into the same folder.</li>
       <li>Gaps in the track numbering: the album may be incomplete.</li>
-      <li>The same file name twice in a playlist ((2), (3)… are added).</li>
+      <li>The same file name twice among the tracks of a playlist, or among the single tracks ((2), (3)… are added).</li>
     </ul>
     <h3>Resolved</h3>
     <ul>
@@ -241,10 +260,11 @@
     <table>
       <tr><th>Mode</th><th>Inside the ZIP</th></tr>
       <tr><td>Artist</td><td><code>Album - Year/NN - Title.mp3</code>; multi-disc: <code>Album - Year/1-05 - Title.mp3</code>, <code>2-01 - Title.mp3</code>, all in the same album folder</td></tr>
+      <tr><td>Artist, single tracks</td><td><code>Artist - Title - Year.mp3</code> at the top of the ZIP, next to the album folders, as in the folder you loaded</td></tr>
       <tr><td>Playlist, single file</td><td><code>Artist - Title - Year.mp3</code></td></tr>
     </table>
     <ul>
-      <li>Tags written: title, artist, album artist, album, track, disc (the disc number only), genre, year, comment.</li>
+      <li>Tags written: title, artist, album artist, album, track, disc (the disc number only), genre, year, comment. Single tracks get no track or disc number.</li>
       <li>The same name twice gets <code>(2)</code>, <code>(3)</code>…</li>
       <li>The ZIP is built in memory: with very large libraries (over 1–2 GB) work one artist at a time.</li>
     </ul>
@@ -268,7 +288,7 @@
       <tr><td><kbd>Enter</kbd>, or leaving the cell</td><td>Confirm a typed value</td></tr>
       <tr><td><kbd>Shift</kbd> + click on a row number</td><td>Select a range</td></tr>
       <tr><td><kbd>Cmd</kbd> / <kbd>Ctrl</kbd> + click on a row number</td><td>Add or remove a track</td></tr>
-      <tr><td>Click an album name</td><td>Select the album's tracks</td></tr>
+      <tr><td>Click an album name · <b>♪ Single tracks</b></td><td>Select the album's tracks · the single tracks</td></tr>
       <tr><td>Drag a header edge · double-click it</td><td>Resize a column · initial width</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close the checks window</td></tr>
     </table>
@@ -293,6 +313,7 @@
       <tr><td>Download ZIP opens a list instead of saving</td><td>There are red problems: click each one to select its tracks and fix them.</td></tr>
       <tr><td>A track has no number, or the wrong one</td><td>Type it in the Track column; check the file name patterns in <a href="#read">4</a>.</td></tr>
       <tr><td>An album was split into two folders</td><td>Album or Year differ between tracks: the checks list shows which ones.</td></tr>
+      <tr><td>A loose track in the artist folder has no album</td><td>Normal: single tracks keep only the artist; type album, year and genre yourself, or leave them empty.</td></tr>
       <tr><td>The MusicBrainz menu says "no results"</td><td>Fix the album name or the artist and load the folder again, or edit by hand.</td></tr>
     </table>
     <p class="note">Install as an app: Chrome and Edge offer "Install" for this page in their menu; Safari on macOS can add it to the Dock. The app keeps its icon there.</p>

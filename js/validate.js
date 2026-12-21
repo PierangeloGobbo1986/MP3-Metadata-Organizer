@@ -1,6 +1,7 @@
 // validate.js: consistency checks, run live (to highlight cells) and before saving.
 // Errors block the save; warnings only ask for confirmation and can be marked "Resolved".
-// Each issue: { id, level: 'error'|'warning', scope: album index or null, message, cells: [{ rowId, key }] }.
+// Each issue: { id, level: 'error'|'warning', scope, message, cells: [{ rowId, key }] },
+// scope being an album index, 'singles' (loose tracks) or null (the whole artist folder).
 // The id stays the same as long as the situation does, so a warning marked
 // "Resolved" comes back only if something about it changes.
 import * as core from './core.js';
@@ -42,16 +43,16 @@ export function validate(mode, rows, albums, plan) {
     issues.push({ id: `${scope ?? 'all'}|${message}`, level, scope, message,
                   cells: cellRows.map(r => ({ rowId: r.id, key })) });
 
-  if (mode !== 'artist') {
-    const noTitle = rows.filter(r => !text(r.fields.title));
-    if (noTitle.length) add('error', null, `Empty title on ${tracks(noTitle.length)}.`, noTitle, 'title');
-    for (const items of groupBy(plan, p => p.wanted.toLowerCase()).values()) {
-      if (items.length < 2) continue;
-      add('warning', null, `The name "${items[0].wanted}" appears ${items.length} times: (2), (3)… will be added to the copies.`,
-          items.map(p => p.row), 'title');
-    }
-    return issues;
+  // Loose tracks: playlist and single-file rows, and the single tracks of an artist folder.
+  const loose = rows.filter(r => r.albumIdx < 0);
+  const untitled = loose.filter(r => !text(r.fields.title));
+  if (untitled.length) add('error', 'singles', `Empty title on ${tracks(untitled.length)}.`, untitled, 'title');
+  for (const items of groupBy(plan.filter(p => p.row.albumIdx < 0), p => p.wanted.toLowerCase()).values()) {
+    if (items.length < 2) continue;
+    add('warning', 'singles', `The name "${items[0].wanted}" appears ${items.length} times: (2), (3)… will be added to the copies.`,
+        items.map(p => p.row), 'title');
   }
+  if (mode !== 'artist') return issues;
 
   albums.forEach((album, ai) => {
     const rs = rows.filter(r => r.albumIdx === ai);
@@ -127,7 +128,7 @@ export function validate(mode, rows, albums, plan) {
   }
 
   // Two source albums that would be written into the same folder.
-  for (const items of groupBy(plan, p => p.path.split('/')[0].toLowerCase()).values()) {
+  for (const items of groupBy(plan.filter(p => p.row.albumIdx >= 0), p => p.path.split('/')[0].toLowerCase()).values()) {
     const ais = [...new Set(items.map(p => p.row.albumIdx))];
     if (ais.length < 2) continue;
     const names = ais.map(ai => `"${albums[ai].folderName}"`).join(', ');

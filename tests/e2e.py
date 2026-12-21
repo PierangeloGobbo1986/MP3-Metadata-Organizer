@@ -1,7 +1,9 @@
 """End-to-end check in headless Chrome (MP3).
 
-Artist folder with a single-disc album and three multi-disc albums (disc from "Disco 1/2"
-subfolders, from "2-05 - Title" file names, from tags). Guide button and guide page, column
+Artist folder with a single-disc album, three multi-disc albums (disc from "Disco 1/2"
+subfolders, from "2-05 - Title" file names, from tags) and two loose tracks next to them
+(single tracks: first in the table, green, saved at the top of the ZIP); section colours.
+Guide button and guide page, column
 resizing, drops ignored on the table page, consistency check that blocks the save,
 album-level MusicBrainz release, undo (Ctrl+Z, "Undo", after "Reset all"), multi-row edit,
 "⇩ selected", album and Ctrl+A selection, "Resolved" on a warning, ZIP output and the tags
@@ -92,6 +94,8 @@ def main():
     ram = f'{art}/Random Access Memories - Daft Punk - 2013'  # disc only in the tags
     make_mp3(f'{ram}/01 - Give Life Back.mp3', disc='1/2', track='1')
     make_mp3(f'{ram}/01 - Horizon.mp3', disc='2/2', track='1')
+    make_mp3(f'{art}/One More Time.mp3')                      # loose tracks next to the albums
+    make_mp3(f'{art}/Daft Punk - Aerodynamic.mp3', title='Aerodynamic', track='4')
     joss = os.path.join(tmp, 'Joss Stone')                    # "ARTIST___01_Title_-_..." names, no tags
     joss_names = ['JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3', 'JOSS_STONE___02_This_Aint_Love_-_DIG_IT_New_Roots_128k.mp3']
     for name in joss_names:
@@ -131,6 +135,26 @@ def main():
             assert [t[n]['disc'] for n in ('01 - Give Life Back.mp3', '01 - Horizon.mp3')] == ['1', '2']
             assert t['01 - Song_1 (SPOTISAVER).mp3']['disc'] == '' and t['01 - Song_1 (SPOTISAVER).mp3']['album'] == 'Discover'
             assert t['02 - Beta.mp3']['albumartist'] == 'Daft Punk'
+
+            # Single tracks: at the top, artist from the folder, no track or disc cells, rest to fill in.
+            assert page.inner_text('#table tbody tr:first-child').startswith('♪ Single tracks')
+            singles = ['Daft Punk - Aerodynamic.mp3', 'One More Time.mp3']
+            assert list(t)[:2] == singles, list(t)
+            assert t['One More Time.mp3'] == {'title': 'One More Time', 'artist': 'Daft Punk', 'albumartist': 'Daft Punk',
+                                              'album': '', 'genre': '', 'year': '', '__comment': ''}, t['One More Time.mp3']
+            assert t['Daft Punk - Aerodynamic.mp3']['title'] == 'Aerodynamic'
+            assert page.locator('tr.sep').count() == 5 and '2 single tracks' in page.inner_text('#status')
+            # Colours: single tracks green, one shade per track; albums light blue, one shade per album.
+            tones = page.evaluate("""() => [...document.querySelectorAll('#table tbody tr')].map(tr =>
+                tr.classList.contains('sep') ? 'sep' : (tr.classList.contains('tone-green') ? 'g' : 'b')
+                + (tr.classList.contains('shade-a') ? 'a' : 'b'))""")
+            print('tones:', ' '.join(tones))
+            assert tones[:4] == ['sep', 'ga', 'gb', 'sep'], tones
+            sections = ' '.join(tones[3:]).split('sep')[1:]
+            shades = [set(s.split()) for s in sections]
+            assert all(len(s) == 1 for s in shades) and [s.pop() for s in shades] == ['ba', 'bb', 'ba', 'bb'], tones
+            assert page.evaluate("getComputedStyle(document.querySelector('tr.sep td')).borderTopWidth") == '3px'
+            page.screenshot(path='/tmp/e2e_loaded.png', full_page=True)
             pill = page.inner_text('#issues-pill')
             print('pill at load:', pill)
             assert 'warning' in pill and 'problem' not in pill
@@ -220,10 +244,23 @@ def main():
             assert [t[n]['genre'] for n in songs] == ['Electronic'] * 3 and t['1-01 - Intro.mp3']['genre'] == ''
             page.screenshot(path='/tmp/e2e_table.png')
 
+            # Single tracks are filled in by hand; a track number typed for several rows skips them.
+            edit(page, 'One More Time.mp3', 'year', '2000')
+            row(page, 'One More Time.mp3').locator('td.num').click()
+            row(page, '01 - Alpha.mp3').locator('td.num').click(modifiers=['Control'])
+            edit(page, '01 - Alpha.mp3', 'track', '7')
+            fields = lambda name: page.evaluate("n => window.__app.state.rows.find(r => r.entry.path.at(-1) === n).fields", name)
+            assert fields('01 - Alpha.mp3')['track'] == '7' and fields('One More Time.mp3')['track'] is None
+            page.click('h1')
+            page.keyboard.press('Control+z')
+            assert table(page)['01 - Alpha.mp3']['track'] == '1' and table(page)['One More Time.mp3']['year'] == '2000'
+            page.click('tr.sep:has-text("Single tracks") button.folder')
+            assert page.locator('#table tbody tr.selected').count() == 2
+
             # Ctrl+A outside the cells selects every track.
             page.click('h1')
             page.keyboard.press('Control+a')
-            assert page.locator('#table tbody tr.selected').count() == 11
+            assert page.locator('#table tbody tr.selected').count() == 13
             row(page, '01 - Gamma.mp3').locator('td.num').click()
 
             # "Undo" button, and undo after an unwanted "Reset all".
@@ -323,7 +360,8 @@ def main():
             'Discovery - 2001/01 - MB Track 1.mp3', 'Discovery - 2001/02 - MB Track 2.mp3', 'Discovery - 2001/11 - MB Track 11.mp3',
             'Homework - 1997/1-01 - Alpha.mp3', 'Homework - 1997/1-02 - Beta.mp3', 'Homework - 1997/2-01 - Gamma.mp3',
             'Alive 2007 - 2007/1-01 - Intro.mp3', 'Alive 2007 - 2007/1-02 - Robot Rock.mp3', 'Alive 2007 - 2007/2-05 - Titolo traccia.mp3',
-            'Random Access Memories - 2013/1-01 - Give Life Back.mp3', 'Random Access Memories - 2013/2-01 - Horizon.mp3']), names
+            'Random Access Memories - 2013/1-01 - Give Life Back.mp3', 'Random Access Memories - 2013/2-01 - Horizon.mp3',
+            'Daft Punk - Aerodynamic.mp3', 'Daft Punk - One More Time - 2000.mp3']), names
         d = tempfile.mkdtemp(dir=tmp)
         z.extractall(d)
 
@@ -344,6 +382,10 @@ def main():
         tt = tags('Alive 2007 - 2007/2-05 - Titolo traccia.mp3')[0]
         assert (tt['TPOS'], tt['TRCK'], tt['TIT2']) == ('2', '5', 'Titolo traccia'), tt
         assert tags('Random Access Memories - 2013/2-01 - Horizon.mp3')[0]['TPOS'] == '2'
+        omt = tags('Daft Punk - One More Time - 2000.mp3')[0]
+        assert (omt['TIT2'], omt['TPE1'], omt['TPE2'], omt['TDRC']) == ('One More Time', 'Daft Punk', 'Daft Punk', '2000'), omt
+        assert not {'TALB', 'TRCK', 'TPOS'} & set(omt), omt
+        assert 'TRCK' not in tags('Daft Punk - Aerodynamic.mp3')[0]
 
         zj = zipfile.ZipFile(out_joss)
         jn = sorted(n for n in zj.namelist() if not n.endswith('/'))

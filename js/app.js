@@ -59,12 +59,13 @@ async function load(entries) {
 function loadSummary() {
   const s = state.structure;
   const modeName = { single: 'single file', playlist: 'playlist', artist: s.albumRoot ? 'album folder' : 'artist folder' };
+  const singles = (s.singles || []).length;
   const parts = [`Mode: ${modeName[s.mode]}, ${count(state.rows.length, 'track', 'tracks')}`
-    + `${isArtist() ? ` in ${count(albums().length, 'album', 'albums')}` : ''}.`];
+    + (isArtist() ? ` (${count(albums().length, 'album', 'albums')}`
+      + `${singles ? `, ${count(singles, 'single track', 'single tracks')}` : ''})` : '') + '.'];
   if (s.skipped) parts.push(`${count(s.skipped, 'non-audio file', 'non-audio files')} ignored.`);
   if (s.excluded) {
-    parts.push(`${count(s.excluded, 'audio file', 'audio files')} left out `
-      + '(in subfolders of a playlist, or outside the chosen folder).');
+    parts.push(`${count(s.excluded, 'audio file', 'audio files')} left out (outside the chosen folder).`);
   }
   return parts.join(' ');
 }
