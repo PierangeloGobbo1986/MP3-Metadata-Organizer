@@ -16,8 +16,12 @@ const byPath = (a, b) => numeric(a.path.join('/'), b.path.join('/'));
 // One album folder. `depth` is the index of the album folder in each path.
 // Every audio file below it is kept, whatever subfolder it is in.
 function buildAlbum(folderName, files, depth) {
-  const album = { folderName, files: [], discMap: new Map(), isMultiDisc: false, discTotal: 0,
-                  mbCandidates: [], mbIndex: -1, mbStatus: 'pending' };
+  const album = {
+    folderName, files: [],
+    discMap: new Map(),          // file entry -> disc number from its subfolder or name (or null)
+    discTotal: 0,                // highest disc total found in the tags ("2/2" -> 2)
+    mbCandidates: [], mbIndex: -1, mbStatus: 'pending',   // MusicBrainz releases and the chosen one
+  };
   for (const e of [...files].sort(byPath)) {
     // Disc from a "Disco 1" / "CD2" subfolder, else from a "2-05 - Title" file name.
     // The disc tag of the file is the last resort, read in buildArtistRows.
@@ -61,10 +65,11 @@ export function detectInput(entries) {
   return { mode: 'artist', rootName: root, albumRoot: false, albums, skipped, excluded: outside };
 }
 
-export const EDITABLE_FIELDS = ['title', 'artist', 'albumartist', 'album', 'track', 'disc', 'genre', 'year'];
 let nextId = 1;
 
-export function makeRow(entry, fields, comment, picture) {
+// A table row: the values read from the file (original*) and the values being
+// edited, plus the MusicBrainz candidates for playlist / single-file rows.
+function makeRow(entry, fields, comment, picture) {
   return {
     id: nextId++, entry,
     originalFields: { ...fields }, fields: { ...fields },
@@ -139,7 +144,7 @@ export async function buildArtistRows(structure, readTags, onProgress) {
     }
     const discs = new Set(items.map(i => i.disc).filter(d => d !== null));
     album.discTotal = Math.max(0, ...items.map(i => i.total ?? 0));
-    album.isMultiDisc = discs.size >= 2 || album.discTotal >= 2;
+    const multiDisc = discs.size >= 2 || album.discTotal >= 2;
 
     const albumRows = items.map(({ entry, tags, disc }) => {
       const f = normalizeTags(tags.fields || {});
@@ -153,7 +158,7 @@ export async function buildArtistRows(structure, readTags, onProgress) {
       if (!f.albumartist) f.albumartist = artistGuess || f.artist;
       if (!f.year) f.year = guess.year;
       if (!f.track) f.track = named.track;
-      f.disc = album.isMultiDisc ? (disc ?? 1) : null;
+      f.disc = multiDisc ? (disc ?? 1) : null;
       cleanCommon(f);
       const row = makeRow(entry, f, tags.comment, tags.picture);
       row.albumIdx = ai;

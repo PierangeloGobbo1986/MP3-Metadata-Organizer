@@ -41,7 +41,7 @@ export function sanitizeFilename(name) {
   return stripChars(n, ' .');
 }
 
-export const splitFields = (name, sep = ' - ') => name.split(sep).map(p => p.trim());
+const splitFields = (name, sep = ' - ') => name.split(sep).map(p => p.trim());
 
 export function splitExt(filename) {
   const i = filename.lastIndexOf('.');

@@ -1,9 +1,11 @@
 """End-to-end check in headless Chrome (MP3).
 
 Artist folder with a single-disc album and three multi-disc albums (disc from "Disco 1/2"
-subfolders, from "2-05 - Title" file names, from tags), consistency check that blocks the
-save, album-level MusicBrainz release, multi-row edit, ZIP output and the tags written.
-Then an album folder dropped on its own.
+subfolders, from "2-05 - Title" file names, from tags). Column resizing, consistency check
+that blocks the save, album-level MusicBrainz release, undo (Ctrl+Z, "Annulla", after
+"Reset tutti"), multi-row edit, "⇩ selezionate", album and Ctrl+A selection, "Risolto" on a
+warning, ZIP output and the tags written. Then an album folder dropped on its own, and
+"ARTIST___01_Title_-_..." file names.
 
 Run: python3 tests/e2e.py   (needs playwright, mutagen, Google Chrome)
 """
@@ -151,13 +153,13 @@ def main():
             edit(page, '02 - Song_2 (SPOTISAVER).mp3', 'year', '2009')
             assert 'cell-error' in row(page, '02 - Song_2 (SPOTISAVER).mp3').locator('input[data-key=year]').locator('xpath=..').get_attribute('class')
             page.click('#save-zip')
-            page.wait_for_selector('#save-dialog[open]')
+            page.wait_for_selector('#issues-dialog[open]')
             assert page.is_hidden('#dlg-ok')
-            print('--- blocking dialog ---\n' + page.inner_text('#save-dialog'))
+            print('--- blocking dialog ---\n' + page.inner_text('#issues-dialog'))
             assert 'Anno diverso' in page.inner_text('#dlg-list')
             page.screenshot(path='/tmp/e2e_dialog_blocked.png')
-            page.click('#dlg-list .issue.error')
-            page.wait_for_selector('#save-dialog:not([open])', state='attached')
+            page.click('#dlg-list .issue.error .issue-main')
+            page.wait_for_selector('#issues-dialog:not([open])', state='attached')
             selected = page.eval_on_selector_all('#table tbody tr.selected td.file', 'tds => tds.map(t => t.textContent)')
             assert selected == ['02 - Song_2 (SPOTISAVER).mp3'], selected
             edit(page, '02 - Song_2 (SPOTISAVER).mp3', 'year', '2001')
@@ -171,20 +173,72 @@ def main():
             assert all(t[n]['album'] == 'Discovery' and t[n]['year'] == '2001' for n in songs)
             assert t['01 - Alpha.mp3']['album'] == 'Homework'
 
+            # Undo (Ctrl+Z here, Cmd+Z on a Mac): the MusicBrainz choice goes away; then chosen again.
+            page.click('h1')
+            page.keyboard.press('Control+z')
+            t = table(page)
+            assert [t[n]['title'] for n in songs] == ['Song 1', 'Song 2', 'Song 11'] and t[songs[1]]['year'] == '2001', t
+            assert page.input_value('tr.sep:has-text("Discover") select') == '-1'
+            page.select_option('tr.sep:has-text("Discover") select', '0')
+
             # Multi-row edit: genre on the three Discover tracks.
             row(page, songs[0]).locator('td.num').click()
             row(page, songs[2]).locator('td.num').click(modifiers=['Shift'])
             edit(page, songs[0], 'genre', 'Electronic')
             t = table(page)
             assert [t[n]['genre'] for n in songs] == ['Electronic'] * 3 and t['01 - Alpha.mp3']['genre'] == ''
+
+            # "⇩ selezionate" copies the active row's value into the selected tracks only.
+            row(page, '1-01 - Intro.mp3').locator('td.num').click()          # one row: nothing to copy into
+            page.click('th:has-text("Genere") button')
+            assert 'Seleziona prima' in page.inner_text('#status') and table(page)['1-02 - Robot Rock.mp3']['genre'] == ''
+            row(page, '01 - Alpha.mp3').locator('td.num').click()
+            edit(page, '01 - Alpha.mp3', 'genre', 'House')
+            page.click('tr.sep:has-text("Homework") button.folder')        # selects the album, Alpha stays active
+            assert page.locator('#table tbody tr.selected').count() == 3
+            page.click('th:has-text("Genere") button')
+            t = table(page)
+            assert [t[n]['genre'] for n in ('01 - Alpha.mp3', '02 - Beta.mp3', '01 - Gamma.mp3')] == ['House'] * 3, t
+            assert [t[n]['genre'] for n in songs] == ['Electronic'] * 3 and t['1-01 - Intro.mp3']['genre'] == ''
             page.screenshot(path='/tmp/e2e_table.png')
+
+            # Ctrl+A outside the cells selects every track.
+            page.click('h1')
+            page.keyboard.press('Control+a')
+            assert page.locator('#table tbody tr.selected').count() == 11
+            row(page, '01 - Gamma.mp3').locator('td.num').click()
+
+            # "Annulla" button, and undo after an unwanted "Reset tutti".
+            edit(page, '01 - Gamma.mp3', 'title', 'Oops')
+            page.click('#undo')
+            assert table(page)['01 - Gamma.mp3']['title'] == 'Gamma'
+            page.click('#reset-all')
+            assert table(page)[songs[0]]['title'] == 'Song 1' and table(page)['01 - Alpha.mp3']['genre'] == ''
+            page.keyboard.press('Control+z')
+            t = table(page)
+            assert t[songs[0]]['title'] == 'MB Track 1' and t['01 - Alpha.mp3']['genre'] == 'House', t
+
+            # "Risolto" hides a warning and its orange cell; Ctrl+Z brings it back.
+            warnings_at_start = int(page.inner_text('#issues-pill').split()[0])
+            page.click('#issues-pill')
+            page.wait_for_selector('#issues-dialog[open]')
+            pnuk = lambda: page.locator('#dlg-list .issue.warning', has_text='Daft Pnuk')
+            pnuk().locator('.issue-resolve').click()
+            assert pnuk().count() == 0 and page.locator('td.cell-warning input[data-key=artist]').count() == 0
+            assert int(page.inner_text('#issues-pill').split()[0]) == warnings_at_start - 1
+            page.screenshot(path='/tmp/e2e_dialog_review.png')
+            page.keyboard.press('Control+z')
+            assert pnuk().count() == 1
+            pnuk().locator('.issue-resolve').click()
+            page.click('#dlg-cancel')
 
             # Warnings only: the save goes ahead after confirmation, with the comment notice.
             page.check('#clear-comments')
             page.click('#save-zip')
-            page.wait_for_selector('#save-dialog[open]')
-            print('--- warnings dialog ---\n' + page.inner_text('#save-dialog'))
+            page.wait_for_selector('#issues-dialog[open]')
+            print('--- warnings dialog ---\n' + page.inner_text('#issues-dialog'))
             assert page.is_visible('#dlg-ok') and page.inner_text('#dlg-ok') == 'Salva comunque'
+            assert 'Daft Pnuk' not in page.inner_text('#dlg-list')               # marked "Risolto"
             assert 'commenti' in page.inner_text('#dlg-note')
             page.screenshot(path='/tmp/e2e_dialog_warnings.png')
             with page.expect_download() as dl:
@@ -242,7 +296,8 @@ def main():
         assert raw.getall('APIC'), 'cover art should be preserved'
         beta = tags('Homework - 1997/1-02 - Beta.mp3')[0]
         assert (beta['TPOS'], beta['TPE1'], beta['TPE2']) == ('1', 'Daft Punk feat. Romanthony', 'Daft Punk'), beta
-        assert tags('Homework - 1997/2-01 - Gamma.mp3')[0]['TPOS'] == '2'
+        gamma = tags('Homework - 1997/2-01 - Gamma.mp3')[0]
+        assert (gamma['TPOS'], gamma['TCON']) == ('2', 'House'), gamma
         tt = tags('Alive 2007 - 2007/2-05 - Titolo traccia.mp3')[0]
         assert (tt['TPOS'], tt['TRCK'], tt['TIT2']) == ('2', '5', 'Titolo traccia'), tt
         assert tags('Random Access Memories - 2013/2-01 - Horizon.mp3')[0]['TPOS'] == '2'

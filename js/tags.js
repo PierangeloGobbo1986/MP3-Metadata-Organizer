@@ -1,13 +1,14 @@
-// tags.js: read ID3 tags (jsmediatags, loaded as a global) and write them
-// (browser-id3-writer) for MP3; other formats go through ffmpeg.js.
+// tags.js: reading and writing tags. MP3 is handled here (jsmediatags, loaded
+// as a global script, to read; browser-id3-writer to write); FLAC, M4A, Ogg and
+// Opus go through ffmpeg.js.
 import { ID3Writer } from '../vendor/browser-id3-writer.mjs';
 import * as ff from './ffmpeg.js';
 import { splitExt } from './core.js';
 
 const frameText = f => (f && f.data !== undefined ? String(f.data) : null);
+const extOf = entry => splitExt(entry.path.at(-1))[1].toLowerCase();
 
-const extOf = entry => splitExt(entry.path[entry.path.length - 1])[1].toLowerCase();
-
+// Returns { fields, comment, picture }; fields uses the keys of core.FIELD_KEYS.
 export function readTags(entry) {
   const ext = extOf(entry);
   if (ext !== '.mp3') return ff.readTags(entry.file, ext);
@@ -41,9 +42,9 @@ function readMp3Tags(entry) {
   });
 }
 
-// Returns a Blob: the original audio with a fresh ID3v2.3 tag.
-// Frames other than the canonical fields, the first comment and the cover
-// picture are not preserved.
+// Returns a Blob: the same audio with the new tags.
+// MP3: a fresh ID3v2.3 tag with the table fields, the comment and the cover;
+// other frames of the original (lyrics, play counts...) are not carried over.
 export async function writeTags(entry, fields, comment, picture) {
   const ext = extOf(entry);
   if (ext !== '.mp3') return ff.writeTags(entry.file, ext, fields, comment);

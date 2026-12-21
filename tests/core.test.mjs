@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as c from '../js/core.js';
 import * as s from '../js/scan.js';
 import { validate } from '../js/validate.js';
+import { state } from '../js/state.js';
+import { change, undo, canUndo, clearHistory } from '../js/history.js';
 
 const E = (...path) => ({ file: { name: path.at(-1) }, path });
 // readTags stub: tags looked up by file name.
@@ -334,4 +336,29 @@ test('empty title is an error, duplicate playlist names a warning', async () => 
   assert.match(warningsOf(issues())[0].message, /compare 2 volte/);
   rows[0].fields.title = '';
   assert.match(errorsOf(issues())[0].message, /Titolo vuoto/);
+});
+
+test('every issue has a stable id, the same as long as the situation is the same', async () => {
+  const { rows, issues } = await load(cleanAlbum());
+  rows[1].fields.track = 5;
+  const first = issues();
+  assert.ok(first.length && first.every(i => typeof i.id === 'string' && i.id.length));
+  rows[0].fields.genre = 'Rock';                  // unrelated change: the gap warning keeps its id
+  rows[1].fields.genre = 'Rock';
+  rows[2].fields.genre = 'Rock';
+  assert.ok(issues().some(i => i.id === first[0].id));
+});
+
+test('undo restores fields, comments, MusicBrainz choices and dismissed warnings, one step at a time', async () => {
+  const { st, rows } = await load(cleanAlbum());
+  Object.assign(state, { structure: st, mode: st.mode, rows, dismissed: new Set() });
+  clearHistory();
+  assert.equal(canUndo(), false);
+  change(() => { rows[0].fields.title = 'Edited'; rows[1].comment = 'note'; });
+  change(() => { st.albums[0].mbIndex = 2; state.dismissed.add('w1'); });
+  assert.equal(undo(), true);
+  assert.deepEqual([st.albums[0].mbIndex, state.dismissed.has('w1'), rows[0].fields.title], [-1, false, 'Edited']);
+  assert.equal(undo(), true);
+  assert.deepEqual([rows[0].fields.title, rows[1].comment], ['T1', '']);
+  assert.equal(undo(), false);
 });

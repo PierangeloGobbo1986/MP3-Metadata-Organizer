@@ -1,6 +1,8 @@
 // validate.js: consistency checks, run live (to highlight cells) and before saving.
-// Errors block the save; warnings only ask for confirmation.
-// Each issue: { level: 'error'|'warning', scope: album index or null, message, cells: [{ rowId, key }] }.
+// Errors block the save; warnings only ask for confirmation and can be marked "Risolto".
+// Each issue: { id, level: 'error'|'warning', scope: album index or null, message, cells: [{ rowId, key }] }.
+// The id stays the same as long as the situation does, so a warning marked
+// "Risolto" comes back only if something about it changes.
 import * as core from './core.js';
 
 const COMPILATION_RE = /^(various( artists)?|artisti vari|vari|v\.?\s?a\.?|aa\.?\s?vv\.?)$/i;
@@ -37,7 +39,8 @@ const describe = groups => [...groups.entries()]
 export function validate(mode, rows, albums, plan) {
   const issues = [];
   const add = (level, scope, message, cellRows = [], key = null) =>
-    issues.push({ level, scope, message, cells: cellRows.map(r => ({ rowId: r.id, key })) });
+    issues.push({ id: `${scope ?? 'all'}|${message}`, level, scope, message,
+                  cells: cellRows.map(r => ({ rowId: r.id, key })) });
 
   if (mode !== 'artist') {
     const noTitle = rows.filter(r => !text(r.fields.title));

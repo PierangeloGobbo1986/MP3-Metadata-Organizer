@@ -1,6 +1,6 @@
 """End-to-end check for FLAC / Ogg / Opus / M4A through ffmpeg.wasm in headless Chrome.
 
-1. Playlist of the four formats: tags read, "tutti" on Genere, comments cleared, untouched tags kept.
+1. Playlist of the four formats: tags read, "⇩ selezionate" on Genere, comments cleared, untouched tags kept.
 2. Artist folder with multi-disc FLAC and M4A albums whose disc number is only in the tags:
    files named 1-01 / 2-01, disc tag written as the disc number only (no total).
 
@@ -74,10 +74,12 @@ def main():
             assert (flac['title'], flac['artist'], flac['year'], flac['__comment']) == ('Flac Song', 'Band', '2005', 'junk'), flac
             genre = page.query_selector_all('#table tbody tr input[data-key=genre]')[0]
             genre.fill('Rock'); genre.dispatch_event('change')
+            page.locator('#table tbody td.num').first.click()                   # select all four rows,
+            page.locator('#table tbody td.num').last.click(modifiers=['Shift'])  # the first stays active
             page.click('th:has-text("Genere") button')
             page.check('#clear-comments')
             page.click('#save-zip')
-            page.wait_for_selector('#save-dialog[open]')
+            page.wait_for_selector('#issues-dialog[open]')
             assert 'commenti' in page.inner_text('#dlg-note')
             with page.expect_download(timeout=240000) as dl:
                 page.click('#dlg-ok')

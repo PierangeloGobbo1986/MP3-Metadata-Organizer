@@ -28,15 +28,15 @@
 
   <section class="toolbar card">
     <div class="group">
-      <button id="pick-files" class="btn blue">File audio</button>
-      <button id="pick-folder" class="btn blue">Cartella</button>
+      <button id="pick-files" class="btn blue" type="button">File audio</button>
+      <button id="pick-folder" class="btn blue" type="button">Cartella</button>
     </div>
     <label class="switch"><input type="checkbox" id="clear-comments"><span>Pulisci commenti incorporati</span></label>
     <div class="group right">
-      <button id="issues-pill" class="pill" type="button" hidden></button>
-      <button id="reset-all" class="btn grey" disabled>Reset tutti</button>
-      <button id="save-zip" class="btn green" disabled>Scarica ZIP</button>
-      <button id="save-dir" class="btn green" disabled hidden>Salva in cartella</button>
+      <button id="issues-pill" class="pill" type="button" title="Mostra i controlli di coerenza" hidden></button>
+      <button id="undo" class="btn grey" type="button" title="Annulla l'ultima modifica (Cmd+Z)" disabled>↶ Annulla</button>
+      <button id="reset-all" class="btn grey" type="button" disabled>Reset tutti</button>
+      <button id="save-zip" class="btn green" type="button" disabled>Scarica ZIP</button>
     </div>
     <input type="file" id="file-input" accept=".mp3,.flac,.ogg,.opus,.m4a,.mp4,audio/*" multiple hidden>
     <input type="file" id="folder-input" webkitdirectory hidden>
@@ -55,22 +55,23 @@
       <h2>Trascina qui la tua musica</h2>
       <p>Un file, una playlist o la cartella di un artista con i suoi album.</p>
       <div class="group center">
-        <button class="btn blue" data-pick="files">Scegli file</button>
-        <button class="btn blue" data-pick="folder">Scegli cartella</button>
+        <button class="btn blue" type="button" data-pick="files">Scegli file</button>
+        <button class="btn blue" type="button" data-pick="folder">Scegli cartella</button>
       </div>
       <div class="modes">
         <div><b>File singolo</b><span>Un solo brano: <i>Artista - Titolo - Anno</i></span></div>
         <div><b>Playlist</b><span>Cartella di brani sciolti, senza struttura per album</span></div>
-        <div><b>Artista</b><span>Sottocartelle album, anche CD1 / CD2: <i>Album - Anno / NN - Titolo</i></span></div>
+        <div><b>Artista</b><span>Sottocartelle album, anche Disco 1 / Disco 2: <i>Album - Anno / NN - Titolo</i></span></div>
       </div>
-      <p class="small">I file originali non vengono modificati: ottieni copie rinominate e con i tag corretti. Tutto avviene nel tuo browser. Solo le ricerche su MusicBrainz escono dal computer.</p>
+      <p class="small">I file originali non vengono modificati: ottieni copie rinominate e con i tag corretti, in uno ZIP. Tutto avviene nel tuo browser. Solo le ricerche su MusicBrainz escono dal computer.</p>
     </section>
     <div id="table-wrap" class="card" hidden>
       <table id="table"><thead></thead><tbody></tbody></table>
     </div>
   </main>
 
-  <dialog id="save-dialog" aria-labelledby="dlg-title">
+  <!-- Consistency checks: opened from the indicator in the toolbar and before saving (js/issues.js). -->
+  <dialog id="issues-dialog" aria-labelledby="dlg-title">
     <h2 id="dlg-title"></h2>
     <p id="dlg-intro"></p>
     <div id="dlg-list"></div>
