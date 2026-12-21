@@ -2,6 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from '../js/core.js';
 import * as s from '../js/scan.js';
+import { validate } from '../js/validate.js';
+
+const E = (...path) => ({ file: { name: path.at(-1) }, path });
+// readTags stub: tags looked up by file name.
+const tagsBy = map => async e => ({ fields: { ...(map[e.path.at(-1)] || {}) }, comment: '', picture: null });
+
+async function load(entries, tags = {}) {
+  const st = s.detectInput(entries);
+  const rows = st.mode === 'artist'
+    ? await s.buildArtistRows(st, tagsBy(tags))
+    : await s.buildSimpleRows(st.files, tagsBy(tags));
+  const albums = st.albums || [];
+  const plan = () => s.planOutput(st.mode, rows, albums);
+  const issues = () => validate(st.mode, rows, albums, plan());
+  return { st, rows, albums, plan, issues };
+}
+const row = (rows, name) => rows.find(r => r.entry.path.at(-1) === name);
+const paths = plan => plan.map(p => p.path);
+const errorsOf = issues => issues.filter(i => i.level === 'error');
+const warningsOf = issues => issues.filter(i => i.level === 'warning');
+
+// ---------- core ----------
 
 test('cleanWatermarks', () => {
   assert.equal(c.cleanWatermarks('Song_Name (SPOTISAVER)'), 'Song Name');
@@ -11,6 +33,7 @@ test('cleanWatermarks', () => {
 
 test('extractDiscTrack', () => {
   assert.deepEqual(c.extractDiscTrackFromFilename('1-08 - Title'), { disc: 1, track: 8, remainder: 'Title' });
+  assert.deepEqual(c.extractDiscTrackFromFilename('2-05 - Titolo traccia'), { disc: 2, track: 5, remainder: 'Titolo traccia' });
   assert.deepEqual(c.extractDiscTrackFromFilename('08. Title'), { disc: null, track: 8, remainder: 'Title' });
   assert.deepEqual(c.extractDiscTrackFromFilename('08 - Title'), { disc: null, track: 8, remainder: 'Title' });
   assert.deepEqual(c.extractDiscTrackFromFilename('Title'), { disc: null, track: null, remainder: 'Title' });
@@ -29,11 +52,19 @@ test('parseSpoticatchAlbumFolder', () => {
   assert.deepEqual(c.parseSpoticatchAlbumFolder('Album'), { album: 'Album', artist: null, year: null });
 });
 
-test('detectCdSubfolder', () => {
-  assert.equal(c.detectCdSubfolder('CD1'), 1);
-  assert.equal(c.detectCdSubfolder('Disc 2'), 2);
-  assert.equal(c.detectCdSubfolder('Disco03'), 3);
-  assert.equal(c.detectCdSubfolder('Bonus'), null);
+test('detectCdSubfolder recognises the usual disc folder names', () => {
+  const yes = { 'Disco 1': 1, 'disco 2': 2, CD1: 1, 'CD 2': 2, cd_03: 3, 'Disc 1': 1, 'Disk 2': 2, 'Disque 2': 2,
+                'CD1 - Bonus': 1, 'Disc 2 of 2': 2, '[Spoticatch] CD2': 2, 'Disco 10': 10 };
+  for (const [name, n] of Object.entries(yes)) assert.equal(c.detectCdSubfolder(name), n, name);
+  for (const name of ['Bonus', 'Discovery', 'Disco 2000', 'CDs', 'Live 1999']) assert.equal(c.detectCdSubfolder(name), null, name);
+});
+
+test('parseDiscTag', () => {
+  assert.deepEqual(c.parseDiscTag('1/2'), { disc: 1, total: 2 });
+  assert.deepEqual(c.parseDiscTag(' 3 / 4 '), { disc: 3, total: 4 });
+  assert.deepEqual(c.parseDiscTag('2'), { disc: 2, total: null });
+  assert.deepEqual(c.parseDiscTag(null), { disc: null, total: null });
+  assert.deepEqual(c.parseDiscTag('x'), { disc: null, total: null });
 });
 
 test('filename builders', () => {
@@ -51,7 +82,7 @@ test('uniquePath numbers duplicates', () => {
   assert.equal(c.uniquePath('a/x.mp3', used), 'a/x (3).mp3');
 });
 
-const E = (...path) => ({ file: { name: path.at(-1) }, path });
+// ---------- input detection ----------
 
 test('detectInput: single, playlist, artist', () => {
   assert.equal(s.detectInput([E('a.mp3')]).mode, 'single');
@@ -62,29 +93,209 @@ test('detectInput: single, playlist, artist', () => {
     E('Art', 'Alb2', 'CD1', '01.mp3'), E('Art', 'Alb2', 'CD2', '01.mp3')]);
   assert.equal(art.mode, 'artist');
   assert.equal(art.albums.length, 2);
-  assert.equal(art.albums[0].isMultiDisc, false);
-  assert.equal(art.albums[1].isMultiDisc, true);
+  assert.equal(art.albumRoot, false);
 });
 
-test('artist rows: folder album wins, numeric sort, multi-disc', async () => {
-  const entries = [];
-  for (const n of [1, 2, 3, 11, 12, 21]) entries.push(E('Art', '[Spoticatch] Discover - Art - 2001', `${String(n).padStart(2, '0')} - Song ${n}.mp3`));
-  entries.push(E('Art', 'Live', 'CD1', '1-01 - A.mp3'), E('Art', 'Live', 'CD2', '2-01 - B.mp3'));
-  const st = s.detectInput(entries);
-  const readTags = async () => ({ fields: { album: 'Old album', title: null }, comment: 'junk', picture: null });
-  const rows = await s.buildArtistRows(st, readTags);
-  const disc = rows.filter(r => r.albumIdx === 0);
-  assert.deepEqual(disc.map(r => r.fields.track), [1, 2, 3, 11, 12, 21]);
-  assert.ok(disc.every(r => r.fields.album === 'Discover' && r.fields.year === '2001' && r.fields.disc === null));
-  const live = rows.filter(r => r.albumIdx === 1);
-  assert.deepEqual(live.map(r => r.fields.disc), [1, 2]);
-  const plan = s.planOutput('artist', rows, st.albums);
-  assert.ok(plan.some(p => p.path === 'Discover - 2001/01 - Song 1.mp3'));
-  assert.ok(plan.some(p => p.path.endsWith('/2-01 - B.mp3')));
+test('detectInput: an album folder with only disc subfolders is one album', () => {
+  const st = s.detectInput([E('Album - Artist - 2001', 'Disco 1', '01 - A.mp3'), E('Album - Artist - 2001', 'Disco 2', '01 - B.mp3')]);
+  assert.equal(st.mode, 'artist');
+  assert.equal(st.albumRoot, true);
+  assert.deepEqual(st.albums.map(a => a.folderName), ['Album - Artist - 2001']);
 });
 
-test('MB candidates matching by position', () => {
-  const cands = [{ title: 'Alb', artist: 'Art', year: '2001', tracks: [{ position: 1, title: 'One', disc: 1 }, { position: 2, title: 'Two', disc: 1 }] }];
-  assert.equal(s.buildRowCandidates(cands, 2, null)[0].title, 'Two');
-  assert.equal(s.buildRowCandidates(cands, 9, null)[0].title, null);
+test('detectInput: files in unknown subfolders are kept, playlist subfolders are counted as excluded', () => {
+  const st = s.detectInput([E('Art', 'Alb', 'Bonus', '01 - X.mp3'), E('Art', 'Alb', '01 - A.mp3')]);
+  assert.equal(st.albums[0].files.length, 2);
+  const pl = s.detectInput([E('P', 'a.mp3'), E('P', 'Sub', 'b.mp3')]);
+  assert.equal(pl.mode, 'playlist');
+  assert.equal(pl.excluded, 1);
+});
+
+// ---------- disc numbers ----------
+
+test('disc from "Disco 1" / "Disco 2" subfolders', async () => {
+  const { rows, plan } = await load([
+    E('Daft Punk', 'Homework - Daft Punk - 1997', 'Disco 1', '01 - Alpha.mp3'),
+    E('Daft Punk', 'Homework - Daft Punk - 1997', 'Disco 1', '02 - Beta.mp3'),
+    E('Daft Punk', 'Homework - Daft Punk - 1997', 'Disco 2', '01 - Gamma.mp3'),
+  ]);
+  assert.deepEqual(rows.map(r => [r.fields.disc, r.fields.track]), [[1, 1], [1, 2], [2, 1]]);
+  const p = plan();
+  assert.deepEqual(paths(p), ['Homework - 1997/1-01 - Alpha.mp3', 'Homework - 1997/1-02 - Beta.mp3', 'Homework - 1997/2-01 - Gamma.mp3']);
+  assert.deepEqual(p.map(x => [x.fields.disc, x.fields.discTotal]), [[1, 2], [1, 2], [2, 2]]);
+});
+
+test('disc from "2-05 - Title" file names, no subfolders', async () => {
+  const { rows, plan } = await load([
+    E('Daft Punk', 'Alive 2007 - Daft Punk - 2007', '1-01 - Intro.mp3'),
+    E('Daft Punk', 'Alive 2007 - Daft Punk - 2007', '1-02 - Robot Rock.mp3'),
+    E('Daft Punk', 'Alive 2007 - Daft Punk - 2007', '2-05 - Titolo traccia.mp3'),
+  ]);
+  const t = row(rows, '2-05 - Titolo traccia.mp3');
+  assert.deepEqual([t.fields.disc, t.fields.track, t.fields.title], [2, 5, 'Titolo traccia']);
+  assert.deepEqual(paths(plan()), ['Alive 2007 - 2007/1-01 - Intro.mp3', 'Alive 2007 - 2007/1-02 - Robot Rock.mp3',
+    'Alive 2007 - 2007/2-05 - Titolo traccia.mp3']);
+});
+
+test('disc from the tags when folders and names say nothing', async () => {
+  const { rows, plan } = await load([
+    E('Art', 'Alb - Art - 2013', '01 - A.mp3'), E('Art', 'Alb - Art - 2013', '02 - B.mp3'), E('Art', 'Alb - Art - 2013', '01 - C.mp3'),
+  ], { '01 - A.mp3': { disc: '1/2' }, '02 - B.mp3': { disc: '1/2' }, '01 - C.mp3': { disc: '2/2' } });
+  assert.deepEqual(rows.map(r => r.fields.disc), [1, 1, 2]);
+  assert.deepEqual(paths(plan()), ['Alb - 2013/1-01 - A.mp3', 'Alb - 2013/1-02 - B.mp3', 'Alb - 2013/2-01 - C.mp3']);
+});
+
+test('only disc 2 of 2: still a multi-disc album', async () => {
+  const { plan } = await load([E('Art', 'Alb', '01 - A.mp3')], { '01 - A.mp3': { disc: '2/2' } });
+  const [p] = plan();
+  assert.equal(p.path, 'Alb/2-01 - A.mp3');
+  assert.deepEqual([p.fields.disc, p.fields.discTotal], [2, 2]);
+});
+
+test('single-disc album: disc left empty, no prefix', async () => {
+  const { rows, plan } = await load([E('Art', 'Alb', '01 - A.mp3'), E('Art', 'Alb', '02 - B.mp3')],
+    { '01 - A.mp3': { disc: '1/1' }, '02 - B.mp3': { disc: '1/1' } });
+  assert.deepEqual(rows.map(r => r.fields.disc), [null, null]);
+  assert.deepEqual(plan().map(p => [p.path, p.fields.disc]), [['Alb/01 - A.mp3', null], ['Alb/02 - B.mp3', null]]);
+});
+
+test('album folder dropped alone with CD1/CD2', async () => {
+  const { plan } = await load([E('Album - Artist - 2001', 'CD1', '01 - A.mp3'), E('Album - Artist - 2001', 'CD2', '01 - B.mp3')]);
+  assert.deepEqual(paths(plan()), ['Album - 2001/1-01 - A.mp3', 'Album - 2001/2-01 - B.mp3']);
+});
+
+test('disc typed by hand is always saved', async () => {
+  const { rows, plan } = await load([E('Art', 'Alb', '01 - A.mp3'), E('Art', 'Alb', '02 - B.mp3'), E('Art', 'Alb', '03 - C.mp3')]);
+  assert.deepEqual(rows.map(r => r.fields.disc), [null, null, null]);
+  rows[0].fields.disc = '1'; rows[1].fields.disc = '1'; rows[2].fields.disc = '2';
+  const p = plan();
+  assert.deepEqual(paths(p), ['Alb/1-01 - A.mp3', 'Alb/1-02 - B.mp3', 'Alb/2-03 - C.mp3']);
+  assert.deepEqual(p.map(x => [x.fields.disc, x.fields.discTotal]), [[1, 2], [1, 2], [2, 2]]);
+});
+
+test('artist rows: folder album wins, numeric sort, album artist from the folder', async () => {
+  const entries = [1, 2, 3, 11, 12, 21].map(n => E('Art', '[Spoticatch] Discover - Art - 2001', `${String(n).padStart(2, '0')} - Song ${n}.mp3`));
+  const tags = Object.fromEntries(entries.map(e => [e.path.at(-1), { album: 'Old album' }]));
+  tags['02 - Song 2.mp3'].artist = 'Art feat. Guest';
+  const { rows, plan } = await load(entries, tags);
+  assert.deepEqual(rows.map(r => r.fields.track), [1, 2, 3, 11, 12, 21]);
+  assert.ok(rows.every(r => r.fields.album === 'Discover' && r.fields.year === '2001' && r.fields.disc === null));
+  assert.ok(rows.every(r => r.fields.albumartist === 'Art'));
+  assert.ok(paths(plan()).includes('Discover - 2001/01 - Song 1.mp3'));
+});
+
+// ---------- MusicBrainz ----------
+
+test('per-track choice changes only MusicBrainz fields; Originale restores them', async () => {
+  const { rows } = await load([E('Band - Song.mp3')]);
+  const r = rows[0];
+  r.mbCandidates = [{ title: 'Song (Remastered)', artist: 'Band', album: 'Best Of', year: '2010' }];
+  r.fields.genre = 'Rock';
+  s.applyMb(r, 0);
+  assert.deepEqual([r.fields.title, r.fields.album, r.fields.year, r.fields.genre], ['Song (Remastered)', 'Best Of', '2010', 'Rock']);
+  s.applyMb(r, -1);
+  assert.deepEqual([r.fields.title, r.fields.album, r.fields.genre], ['Song', 'Unknown', 'Rock']);
+  assert.equal(s.mbOptions(r)[1], 'MusicBrainz 1/1 · Best Of (2010)');
+});
+
+test('album-level choice: album values for all tracks, titles by disc and position', async () => {
+  const { rows, albums } = await load([
+    E('Art', 'Alb - Art - 2001', 'CD1', '01 - a.mp3'), E('Art', 'Alb - Art - 2001', 'CD1', '02 - b.mp3'),
+    E('Art', 'Alb - Art - 2001', 'CD2', '01 - c.mp3'), E('Art', 'Alb - Art - 2001', 'CD2', '09 - extra.mp3'),
+  ]);
+  const album = albums[0];
+  album.mbCandidates = [{ title: 'Album', artist: 'Artist', year: '2002', trackCount: 3, format: '2×CD', country: 'GB', tracks: [
+    { disc: 1, position: 1, title: 'One', artist: 'Artist' }, { disc: 1, position: 2, title: 'Two', artist: 'Artist feat. X' },
+    { disc: 2, position: 1, title: 'Uno', artist: 'Artist' }] }];
+  rows.forEach(r => { r.fields.genre = 'Pop'; });
+  s.applyAlbumMb(album, rows, 0);
+  assert.deepEqual(rows.map(r => r.fields.title), ['One', 'Two', 'Uno', 'extra']);
+  assert.equal(rows[1].fields.artist, 'Artist feat. X');
+  assert.ok(rows.every(r => r.fields.album === 'Album' && r.fields.year === '2002' && r.fields.albumartist === 'Artist' && r.fields.genre === 'Pop'));
+  assert.equal(s.releaseLabel(album.mbCandidates[0], 0), '1. Album · Artist · 2002 · 3 tracce · 2×CD · GB');
+  // A row reset keeps the album's choice; "Originale" drops it.
+  rows[0].fields.title = 'typo';
+  s.resetRow(rows[0], album);
+  assert.equal(rows[0].fields.title, 'One');
+  s.applyAlbumMb(album, rows, -1);
+  assert.deepEqual(rows.map(r => r.fields.album), ['Alb', 'Alb', 'Alb', 'Alb']);
+  assert.equal(rows[0].fields.title, 'a');
+});
+
+test('matchTrack never borrows a title from another disc', () => {
+  const rel = { tracks: [{ disc: 1, position: 1, title: 'One' }] };
+  assert.equal(s.matchTrack(rel, 1, null).title, 'One');
+  assert.equal(s.matchTrack(rel, 1, 2), null);
+});
+
+// ---------- consistency checks ----------
+
+const cleanAlbum = () => [1, 2, 3].map(n => E('Art', 'Alb - Art - 2001', `0${n} - T${n}.mp3`));
+
+test('a consistent album has no issues', async () => {
+  const { issues } = await load(cleanAlbum());
+  assert.deepEqual(issues(), []);
+});
+
+test('different year on one track is an error that points at that track', async () => {
+  const { rows, issues } = await load(cleanAlbum());
+  rows[1].fields.year = '2009';
+  const [err] = errorsOf(issues());
+  assert.match(err.message, /Anno diverso/);
+  assert.deepEqual(err.cells, [{ rowId: rows[1].id, key: 'year' }]);
+});
+
+test('genre must match inside an album, except compilations', async () => {
+  const { rows, issues } = await load(cleanAlbum());
+  rows[0].fields.genre = 'Rock';
+  assert.match(errorsOf(issues())[0].message, /Genere diverso/);
+  rows.forEach(r => { r.fields.albumartist = 'Various Artists'; });
+  assert.deepEqual(errorsOf(issues()), []);
+});
+
+test('missing or repeated track numbers and partial discs are errors', async () => {
+  const { rows, issues } = await load(cleanAlbum());
+  rows[2].fields.track = null;
+  assert.match(errorsOf(issues())[0].message, /traccia mancante/);
+  rows[2].fields.track = 2;
+  assert.match(errorsOf(issues())[0].message, /Traccia 2 ripetuta/);
+  rows[2].fields.track = 3;
+  rows[0].fields.disc = 1;
+  assert.match(errorsOf(issues())[0].message, /disco mancante su 2 tracce/);
+});
+
+test('gaps and odd track artists are warnings; featurings are fine', async () => {
+  const { rows, issues } = await load(cleanAlbum());
+  rows[1].fields.track = 5;
+  rows[0].fields.artist = 'Art feat. Guest';
+  rows[2].fields.artist = 'Atr';
+  const w = warningsOf(issues());
+  assert.deepEqual(errorsOf(issues()), []);
+  assert.ok(w.some(i => /Mancano le tracce 2, 4/.test(i.message)));
+  const artistWarning = w.find(i => /Artista che non contiene/.test(i.message));
+  assert.deepEqual(artistWarning.cells, [{ rowId: rows[2].id, key: 'artist' }]);
+});
+
+test('album artist across albums and shared output folders are warnings', async () => {
+  const { rows, albums, issues } = await load([
+    E('Art', 'A1 - Art - 2001', '01 - x.mp3'), E('Art', 'A2 - Art - 2002', '01 - y.mp3'), E('Art', 'A3 - Art - 2003', '01 - z.mp3'),
+  ]);
+  const third = rows.find(r => r.albumIdx === 2);
+  third.fields.albumartist = 'Art & Friend';
+  third.fields.artist = 'Art & Friend';
+  let w = warningsOf(issues());
+  assert.equal(errorsOf(issues()).length, 0);
+  assert.ok(w.some(i => /Album Artist diverso tra gli album/.test(i.message) && i.cells[0].rowId === third.id));
+  rows.filter(r => r.albumIdx === 1).forEach(r => { r.fields.album = 'A1'; r.fields.year = '2001'; });
+  w = warningsOf(issues());
+  assert.ok(w.some(i => /stessa cartella "A1 - 2001"/.test(i.message)));
+  assert.equal(albums.length, 3);
+});
+
+test('empty title is an error, duplicate playlist names a warning', async () => {
+  const { rows, issues } = await load([E('P', 'Band - Song.mp3'), E('P', 'Band - Song (live).mp3')]);
+  rows.forEach(r => { r.fields.title = 'Song'; });
+  assert.match(warningsOf(issues())[0].message, /compare 2 volte/);
+  rows[0].fields.title = '';
+  assert.match(errorsOf(issues())[0].message, /Titolo vuoto/);
 });

@@ -1,92 +1,206 @@
-"""End-to-end check in headless Chrome: loads fixture MP3s, edits, saves a ZIP, verifies tags.
-Run: python3 tests/e2e.py   (needs playwright, mutagen, Google Chrome)"""
-import io, json, os, shutil, subprocess, sys, tempfile, time, zipfile
+"""End-to-end check in headless Chrome (MP3).
+
+Artist folder with a single-disc album and three multi-disc albums (disc from "Disco 1/2"
+subfolders, from "2-05 - Title" file names, from tags), consistency check that blocks the
+save, album-level MusicBrainz release, multi-row edit, ZIP output and the tags written.
+Then an album folder dropped on its own.
+
+Run: python3 tests/e2e.py   (needs playwright, mutagen, Google Chrome)
+"""
+import json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 from playwright.sync_api import sync_playwright
-from mutagen.id3 import ID3, TIT2, TALB, TPE1, COMM, APIC
+from mutagen.id3 import ID3, TIT2, TALB, TPE1, TPOS, TRCK, COMM, APIC
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRAME = b'\xff\xfb\x90\x00' + b'\x00' * 413
+PNG = bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc0f01f00050001ff89993d1d0000000049454e44ae426082')
+PORT = 8765
+
 
 def make_mp3(path, **tags):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path, 'wb').write(FRAME * 20)
+    with open(path, 'wb') as f:
+        f.write(FRAME * 20)
     t = ID3()
-    if 'title' in tags: t.add(TIT2(encoding=3, text=tags['title']))
-    if 'album' in tags: t.add(TALB(encoding=3, text=tags['album']))
-    if 'artist' in tags: t.add(TPE1(encoding=3, text=tags['artist']))
-    if 'comment' in tags: t.add(COMM(encoding=3, lang='eng', desc='', text=tags['comment']))
+    for key, frame in (('title', TIT2), ('album', TALB), ('artist', TPE1), ('disc', TPOS), ('track', TRCK)):
+        if key in tags:
+            t.add(frame(encoding=3, text=tags[key]))
+    if 'comment' in tags:
+        t.add(COMM(encoding=3, lang='eng', desc='', text=tags['comment']))
     if tags.get('cover'):
-        png = bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc0f01f00050001ff89993d1d0000000049454e44ae426082')
-        t.add(APIC(encoding=3, mime='image/png', type=3, desc='', data=png))
+        t.add(APIC(encoding=3, mime='image/png', type=3, desc='', data=PNG))
     t.save(path, v2_version=3)
+
+
+def musicbrainz(route):
+    url = route.request.url
+    credit = [{'name': 'Daft Punk', 'joinphrase': ''}]
+    if '/release?' in url:
+        body = {'releases': [{'id': 'r1', 'title': 'Discovery', 'date': '2001-03-12', 'country': 'GB',
+                              'track-count': 14, 'media': [{'format': 'CD'}], 'artist-credit': credit}]}
+    elif '/release/r1' in url:
+        body = {'media': [{'position': 1, 'tracks': [
+            {'position': i, 'title': f'MB Track {i}', 'artist-credit': credit} for i in range(1, 15)]}]}
+    else:
+        body = {'recordings': []}
+    route.fulfill(status=200, content_type='application/json',
+                  headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
+
+
+def table(page):
+    return page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#table tbody tr:not(.sep)')].map(tr =>
+        [tr.querySelector('td.file').textContent,
+         Object.fromEntries([...tr.querySelectorAll('input[type=text]')].map(i => [i.dataset.key, i.value]))]))""")
+
+
+def row(page, name):
+    return page.locator('#table tbody tr:not(.sep)', has=page.locator('td.file', has_text=re.compile('^' + re.escape(name) + '$')))
+
+
+def edit(page, name, key, value):
+    cell = row(page, name).locator(f'input[data-key={key}]')
+    cell.fill(value)
+    cell.dispatch_event('change')
+
+
+def wait_ready(page):
+    page.wait_for_function("document.getElementById('status').textContent.startsWith('Pronto')", timeout=120000)
+
 
 def main():
     tmp = tempfile.mkdtemp()
     art = os.path.join(tmp, 'Daft Punk')
-    alb = os.path.join(art, '[Spoticatch] Discover - Daft Punk - 2001')
+    discover = f'{art}/[Spoticatch] Discover - Daft Punk - 2001'
     for n in (1, 2, 11):
-        make_mp3(f'{alb}/{n:02d} - Song_{n} (SPOTISAVER).mp3', album='Old tag album', comment='downloaded by tool', cover=(n == 1))
-    make_mp3(f'{art}/Live/CD1/1-01 - A.mp3'); make_mp3(f'{art}/Live/CD2/2-01 - B.mp3')
-    srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '-d', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        make_mp3(f'{discover}/{n:02d} - Song_{n} (SPOTISAVER).mp3', album='Old tag album',
+                 comment='downloaded by tool', cover=(n == 1))
+    homework = f'{art}/Homework - Daft Punk - 1997'           # disc from "Disco 1" / "Disco 2" subfolders
+    make_mp3(f'{homework}/Disco 1/01 - Alpha.mp3')
+    make_mp3(f'{homework}/Disco 1/02 - Beta.mp3', artist='Daft Punk feat. Romanthony')
+    make_mp3(f'{homework}/Disco 2/01 - Gamma.mp3')
+    alive = f'{art}/Alive 2007 - Daft Punk - 2007'            # disc from "2-05 - Title" names
+    make_mp3(f'{alive}/1-01 - Intro.mp3')
+    make_mp3(f'{alive}/1-02 - Robot Rock.mp3', artist='Daft Pnuk')
+    make_mp3(f'{alive}/2-05 - Titolo traccia.mp3')
+    ram = f'{art}/Random Access Memories - Daft Punk - 2013'  # disc only in the tags
+    make_mp3(f'{ram}/01 - Give Life Back.mp3', disc='1/2', track='1')
+    make_mp3(f'{ram}/01 - Horizon.mp3', disc='2/2', track='1')
+
+    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '-d', ROOT],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-            page = b.new_page(accept_downloads=True)
+            browser = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+            page = browser.new_page(accept_downloads=True, viewport={'width': 1400, 'height': 900})
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
-            def mb(route):
-                url = route.request.url
-                if '/release?' in url:
-                    body = {'releases': [{'id': 'r1', 'title': 'Discovery', 'date': '2001-03-12', 'artist-credit': [{'name': 'Daft Punk', 'joinphrase': ''}]}]}
-                elif '/release/r1' in url:
-                    body = {'media': [{'position': 1, 'tracks': [{'position': i, 'title': f'MB Track {i}'} for i in range(1, 15)]}]}
-                else:
-                    body = {'recordings': []}
-                route.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
-            page.route('**/musicbrainz.org/**', mb)
-            page.goto('http://localhost:8765/index.html')
+            page.route('**/musicbrainz.org/**', musicbrainz)
+            page.goto(f'http://localhost:{PORT}/index.html')
+
             page.set_input_files('#folder-input', art)
-            page.wait_for_selector('#table tbody tr.sep')
-            page.wait_for_function("document.getElementById('status').textContent.startsWith('Pronto')", timeout=30000)
-            rows = page.eval_on_selector_all('#table tbody tr:not(.sep)', "trs => trs.map(t => [...t.querySelectorAll('input[type=text]')].map(i => i.value))")
-            print('rows:', rows)
-            assert [r[4] for r in rows[:3]] == ['1', '2', '11'], rows
-            assert all(r[3] == 'Discover' for r in rows[:3]), rows
-            assert rows[3][5] == '1' and rows[4][5] == '2', rows
-            # MusicBrainz source of row 2 -> title from candidate
-            page.select_option('#table tbody tr:nth-of-type(3) select', '0')
-            # multi-row edit: select rows 1-3 (click # of first, shift-click third), edit genre of the first
-            nums = page.query_selector_all('#table tbody td.num')
-            nums[0].click(); nums[2].click(modifiers=['Shift'])
-            g = page.query_selector_all('#table tbody tr:not(.sep)')[0].query_selector('input[data-key=genre]')
-            g.fill('Electronic'); g.dispatch_event('change')
-            genres = page.eval_on_selector_all('input[data-key=genre]', 'els => els.map(e => e.value)')
-            assert genres[:3] == ['Electronic'] * 3 and genres[3] == '', genres
+            wait_ready(page)
+            t = table(page)
+            assert [t[n]['disc'] for n in ('01 - Alpha.mp3', '02 - Beta.mp3', '01 - Gamma.mp3')] == ['1', '1', '2'], t
+            assert [t[n]['disc'] for n in ('1-01 - Intro.mp3', '1-02 - Robot Rock.mp3', '2-05 - Titolo traccia.mp3')] == ['1', '1', '2']
+            assert (t['2-05 - Titolo traccia.mp3']['track'], t['2-05 - Titolo traccia.mp3']['title']) == ('5', 'Titolo traccia')
+            assert [t[n]['disc'] for n in ('01 - Give Life Back.mp3', '01 - Horizon.mp3')] == ['1', '2']
+            assert t['01 - Song_1 (SPOTISAVER).mp3']['disc'] == '' and t['01 - Song_1 (SPOTISAVER).mp3']['album'] == 'Discover'
+            assert t['02 - Beta.mp3']['albumartist'] == 'Daft Punk'
+            pill = page.inner_text('#issues-pill')
+            print('pill at load:', pill)
+            assert 'avvis' in pill and 'problem' not in pill
+            assert page.locator('td.cell-warning input[data-key=artist]').count() == 1    # "Daft Pnuk"
+
+            # A different year on one track blocks the save.
+            edit(page, '02 - Song_2 (SPOTISAVER).mp3', 'year', '2009')
+            assert 'cell-error' in row(page, '02 - Song_2 (SPOTISAVER).mp3').locator('input[data-key=year]').locator('xpath=..').get_attribute('class')
+            page.click('#save-zip')
+            page.wait_for_selector('#save-dialog[open]')
+            assert page.is_hidden('#dlg-ok')
+            print('--- blocking dialog ---\n' + page.inner_text('#save-dialog'))
+            assert 'Anno diverso' in page.inner_text('#dlg-list')
+            page.screenshot(path='/tmp/e2e_dialog_blocked.png')
+            page.click('#dlg-list .issue.error')
+            page.wait_for_selector('#save-dialog:not([open])', state='attached')
+            selected = page.eval_on_selector_all('#table tbody tr.selected td.file', 'tds => tds.map(t => t.textContent)')
+            assert selected == ['02 - Song_2 (SPOTISAVER).mp3'], selected
+            edit(page, '02 - Song_2 (SPOTISAVER).mp3', 'year', '2001')
+            assert page.locator('td.cell-error').count() == 0
+
+            # MusicBrainz release chosen once for the whole "Discover" album.
+            page.select_option('tr.sep:has-text("Discover") select', '0')
+            t = table(page)
+            songs = [f'{n:02d} - Song_{n} (SPOTISAVER).mp3' for n in (1, 2, 11)]
+            assert [t[n]['title'] for n in songs] == ['MB Track 1', 'MB Track 2', 'MB Track 11'], t
+            assert all(t[n]['album'] == 'Discovery' and t[n]['year'] == '2001' for n in songs)
+            assert t['01 - Alpha.mp3']['album'] == 'Homework'
+
+            # Multi-row edit: genre on the three Discover tracks.
+            row(page, songs[0]).locator('td.num').click()
+            row(page, songs[2]).locator('td.num').click(modifiers=['Shift'])
+            edit(page, songs[0], 'genre', 'Electronic')
+            t = table(page)
+            assert [t[n]['genre'] for n in songs] == ['Electronic'] * 3 and t['01 - Alpha.mp3']['genre'] == ''
+            page.screenshot(path='/tmp/e2e_table.png')
+
+            # Warnings only: the save goes ahead after confirmation, with the comment notice.
             page.check('#clear-comments')
-            page.once('dialog', lambda d: d.accept())
+            page.click('#save-zip')
+            page.wait_for_selector('#save-dialog[open]')
+            print('--- warnings dialog ---\n' + page.inner_text('#save-dialog'))
+            assert page.is_visible('#dlg-ok') and page.inner_text('#dlg-ok') == 'Salva comunque'
+            assert 'commenti' in page.inner_text('#dlg-note')
+            page.screenshot(path='/tmp/e2e_dialog_warnings.png')
             with page.expect_download() as dl:
-                page.click('#save-zip')
-            path = os.path.join(tmp, 'out.zip'); dl.value.save_as(path)
+                page.click('#dlg-ok')
+            out = os.path.join(tmp, 'out.zip')
+            dl.value.save_as(out)
             page.wait_for_function("document.getElementById('status').textContent.includes('salvati')")
             print(page.inner_text('#status'))
+
+            # An album folder dropped on its own, with disc subfolders, is one album.
+            page.set_input_files('#folder-input', homework)
+            wait_ready(page)
+            t = table(page)
+            assert len(t) == 3 and [t[n]['disc'] for n in ('01 - Alpha.mp3', '02 - Beta.mp3', '01 - Gamma.mp3')] == ['1', '1', '2'], t
+            assert page.locator('tr.sep').count() == 1
+            assert 'cartella album' in page.inner_text('#status')
             assert not errors, errors
-            b.close()
-        z = zipfile.ZipFile(path); names = sorted(z.namelist()); print(names)
-        assert 'Discover - 2001/01 - MB Track 1.mp3' not in names  # row 1 stayed 'Originale'
-        assert 'Discover - 2001/01 - Song 1.mp3' in names
-        assert 'Discovery - 2001/02 - MB Track 2.mp3' in names, names
-        assert 'Discover - 2001/11 - Song 11.mp3' in names
-        d = tempfile.mkdtemp(); z.extractall(d)
-        t = ID3(f'{d}/Discover - 2001/01 - Song 1.mp3')
-        print({k: str(v) for k, v in t.items() if not k.startswith('APIC')}, [k for k in t if k.startswith('APIC')])
-        assert str(t['TIT2']) == 'Song 1' and str(t['TALB']) == 'Discover' and str(t['TPE1']) == 'Daft Punk'
-        assert str(t['TCON']) == 'Electronic' and str(t['TRCK']) == '1' and str(t['TDRC']) == '2001'
-        assert not t.getall('COMM'), 'comment should be cleared'
-        assert t.getall('APIC'), 'cover art should be preserved'
+            browser.close()
+
+        z = zipfile.ZipFile(out)
+        names = sorted(n for n in z.namelist() if not n.endswith('/'))
+        print(names)
+        assert names == sorted([
+            'Discovery - 2001/01 - MB Track 1.mp3', 'Discovery - 2001/02 - MB Track 2.mp3', 'Discovery - 2001/11 - MB Track 11.mp3',
+            'Homework - 1997/1-01 - Alpha.mp3', 'Homework - 1997/1-02 - Beta.mp3', 'Homework - 1997/2-01 - Gamma.mp3',
+            'Alive 2007 - 2007/1-01 - Intro.mp3', 'Alive 2007 - 2007/1-02 - Robot Rock.mp3', 'Alive 2007 - 2007/2-05 - Titolo traccia.mp3',
+            'Random Access Memories - 2013/1-01 - Give Life Back.mp3', 'Random Access Memories - 2013/2-01 - Horizon.mp3']), names
+        d = tempfile.mkdtemp(dir=tmp)
+        z.extractall(d)
+
+        def tags(rel):
+            full = ID3(os.path.join(d, rel))
+            return {k: str(v) for k, v in full.items() if not k.startswith(('APIC', 'COMM'))}, full
+
+        one, raw = tags('Discovery - 2001/01 - MB Track 1.mp3')
+        print(one)
+        assert (one['TIT2'], one['TALB'], one['TPE1'], one['TPE2']) == ('MB Track 1', 'Discovery', 'Daft Punk', 'Daft Punk')
+        assert (one['TCON'], one['TRCK'], one['TDRC']) == ('Electronic', '1', '2001') and 'TPOS' not in one
+        assert not raw.getall('COMM'), 'comment should be cleared'
+        assert raw.getall('APIC'), 'cover art should be preserved'
+        beta = tags('Homework - 1997/1-02 - Beta.mp3')[0]
+        assert (beta['TPOS'], beta['TPE1'], beta['TPE2']) == ('1/2', 'Daft Punk feat. Romanthony', 'Daft Punk'), beta
+        assert tags('Homework - 1997/2-01 - Gamma.mp3')[0]['TPOS'] == '2/2'
+        tt = tags('Alive 2007 - 2007/2-05 - Titolo traccia.mp3')[0]
+        assert (tt['TPOS'], tt['TRCK'], tt['TIT2']) == ('2/2', '5', 'Titolo traccia'), tt
+        assert tags('Random Access Memories - 2013/2-01 - Horizon.mp3')[0]['TPOS'] == '2/2'
         print('E2E OK')
     finally:
-        srv.terminate(); shutil.rmtree(tmp, ignore_errors=True)
+        srv.terminate()
+        shutil.rmtree(tmp, ignore_errors=True)
+
 
 main()

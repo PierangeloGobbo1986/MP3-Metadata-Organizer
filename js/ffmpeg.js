@@ -36,10 +36,14 @@ export function parseFfmetadata(text) {
 
 export function fieldsFromMetadata(m) {
   const pick = (...keys) => { for (const k of keys) if (m[k]) return m[k]; return null; };
+  // FLAC / Ogg keep the number of discs in a separate DISCTOTAL (or TOTALDISCS) field.
+  let disc = pick('disc', 'discnumber');
+  const total = pick('disctotal', 'totaldiscs');
+  if (disc && total && !String(disc).includes('/')) disc = `${disc}/${total}`;
   return {
     title: pick('title'), artist: pick('artist'),
     albumartist: pick('album_artist', 'albumartist'), album: pick('album'),
-    track: pick('track', 'tracknumber'), disc: pick('disc', 'discnumber'),
+    track: pick('track', 'tracknumber'), disc,
     genre: pick('genre'), year: pick('date', 'year'),
   };
 }
@@ -67,11 +71,15 @@ export async function readTags(file, ext) {
 export async function writeTags(file, ext, fields, comment) {
   const f = await ensureLoaded();
   const input = `in${ext}`, output = `out${ext}`;
+  // Disc: "1/2" in M4A; DISCNUMBER=1 plus DISCTOTAL=2 in FLAC / Ogg / Opus.
+  const mp4 = ext === '.m4a' || ext === '.mp4';
+  const disc = fields.disc ? (mp4 && fields.discTotal ? `${fields.disc}/${fields.discTotal}` : String(fields.disc)) : '';
   const meta = {
     title: fields.title, artist: fields.artist, album_artist: fields.albumartist,
-    album: fields.album, track: fields.track, disc: fields.disc,
+    album: fields.album, track: fields.track, disc,
     genre: fields.genre, date: fields.year, comment,
   };
+  if (!mp4) Object.assign(meta, { disctotal: fields.disc && fields.discTotal ? String(fields.discTotal) : '', totaldiscs: '' });
   const args = ['-y', '-i', input, '-map', '0', '-c', 'copy', '-fflags', '+bitexact', '-flags:a', '+bitexact'];
   for (const [k, v] of Object.entries(meta)) args.push('-metadata', `${k}=${v ?? ''}`);
   args.push(output);

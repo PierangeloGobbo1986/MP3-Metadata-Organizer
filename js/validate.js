@@ -1,0 +1,134 @@
+// validate.js: consistency checks, run live (to highlight cells) and before saving.
+// Errors block the save; warnings only ask for confirmation.
+// Each issue: { level: 'error'|'warning', scope: album index or null, message, cells: [{ rowId, key }] }.
+import * as core from './core.js';
+
+const COMPILATION_RE = /^(various( artists)?|artisti vari|vari|v\.?\s?a\.?|aa\.?\s?vv\.?)$/i;
+const LABEL = { album: 'Album', year: 'Anno', albumartist: 'Album Artist', genre: 'Genere' };
+const MAX_LISTED = 8;
+
+const text = v => (v === null || v === undefined ? '' : String(v).trim());
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const tracks = n => count(n, 'traccia', 'tracce');
+const listNumbers = nums => (nums.length > MAX_LISTED ? `${nums.slice(0, MAX_LISTED).join(', ')}…` : nums.join(', '));
+
+function groupBy(items, keyFn) {
+  const groups = new Map();
+  for (const it of items) {
+    const k = keyFn(it);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(it);
+  }
+  return groups;
+}
+
+// The most common value is taken as the right one: the other groups are the
+// rows to fix. On a tie every row is pointed out.
+function outliers(groups) {
+  const sorted = [...groups.values()].sort((a, b) => b.length - a.length);
+  return sorted.length > 1 && sorted[0].length === sorted[1].length ? sorted.flat() : sorted.slice(1).flat();
+}
+
+const describe = groups => [...groups.entries()]
+  .sort((a, b) => b[1].length - a[1].length)
+  .map(([v, rs]) => `${v === '' ? '(vuoto)' : `"${v}"`} su ${tracks(rs.length)}`)
+  .join(', ');
+
+export function validate(mode, rows, albums, plan) {
+  const issues = [];
+  const add = (level, scope, message, cellRows = [], key = null) =>
+    issues.push({ level, scope, message, cells: cellRows.map(r => ({ rowId: r.id, key })) });
+
+  if (mode !== 'artist') {
+    const noTitle = rows.filter(r => !text(r.fields.title));
+    if (noTitle.length) add('error', null, `Titolo vuoto su ${tracks(noTitle.length)}.`, noTitle, 'title');
+    for (const items of groupBy(plan, p => p.wanted.toLowerCase()).values()) {
+      if (items.length < 2) continue;
+      add('warning', null, `Il nome "${items[0].wanted}" compare ${items.length} volte: ai doppioni verrà aggiunto (2), (3)…`,
+          items.map(p => p.row), 'title');
+    }
+    return issues;
+  }
+
+  albums.forEach((album, ai) => {
+    const rs = rows.filter(r => r.albumIdx === ai);
+    if (!rs.length) return;
+    const compilation = rs.some(r => COMPILATION_RE.test(text(r.fields.albumartist)));
+
+    const noTitle = rs.filter(r => !text(r.fields.title));
+    if (noTitle.length) add('error', ai, `Titolo vuoto su ${tracks(noTitle.length)}.`, noTitle, 'title');
+
+    // Album-level values must be the same on every track of the album.
+    for (const key of ['album', 'year', 'albumartist', 'genre']) {
+      if (key === 'genre' && compilation) continue;
+      const g = groupBy(rs, r => text(r.fields[key]));
+      if (g.size > 1) add('error', ai, `${LABEL[key]} diverso tra le tracce dello stesso album: ${describe(g)}.`, outliers(g), key);
+    }
+
+    const noTrack = rs.filter(r => core.toInt(r.fields.track) === null);
+    if (noTrack.length) add('error', ai, `Numero di traccia mancante su ${tracks(noTrack.length)}.`, noTrack, 'track');
+
+    const noDisc = rs.filter(r => core.toInt(r.fields.disc) === null);
+    if (noDisc.length && noDisc.length < rs.length) {
+      add('error', ai, `Numero di disco mancante su ${tracks(noDisc.length)}, mentre le altre tracce ce l'hanno.`, noDisc, 'disc');
+    }
+
+    const numbered = rs.filter(r => core.toInt(r.fields.track) !== null);
+    for (const [pos, dup] of groupBy(numbered, r => `${core.toInt(r.fields.disc) ?? ''}|${core.toInt(r.fields.track)}`)) {
+      if (dup.length < 2) continue;
+      const [d, t] = pos.split('|');
+      add('error', ai, `Traccia ${t}${d ? ` del disco ${d}` : ''} ripetuta su ${tracks(dup.length)}.`, dup, 'track');
+    }
+
+    // Gaps in the numbering: only a warning, the album may simply be incomplete.
+    for (const [d, group] of groupBy(numbered, r => core.toInt(r.fields.disc) ?? 0)) {
+      const have = new Set(group.map(r => core.toInt(r.fields.track)));
+      const missing = [];
+      for (let i = 1; i <= Math.max(...have); i++) if (!have.has(i)) missing.push(i);
+      if (missing.length) {
+        add('warning', ai, `Mancano le tracce ${listNumbers(missing)}${d ? ` del disco ${d}` : ''}: l'album potrebbe essere incompleto.`);
+      }
+    }
+
+    // Track artist: featurings are fine as long as the album artist is part of it.
+    if (!compilation) {
+      const odd = rs.filter(r => {
+        const aa = text(r.fields.albumartist).toLowerCase();
+        return aa && !text(r.fields.artist).toLowerCase().includes(aa);
+      });
+      if (odd.length) {
+        const names = [...new Set(odd.map(r => `"${text(r.fields.artist)}"`))].slice(0, 3).join(', ');
+        add('warning', ai, `Artista che non contiene l'Album Artist su ${tracks(odd.length)}: ${names}.`, odd, 'artist');
+      }
+    }
+  });
+
+  // Album artist across the albums of one artist folder: a warning only,
+  // since collaboration albums can sit in an artist's folder.
+  const byArtist = new Map();
+  albums.forEach((_, ai) => {
+    const rs = rows.filter(r => r.albumIdx === ai);
+    if (!rs.length) return;
+    const top = [...groupBy(rs, r => text(r.fields.albumartist)).entries()].sort((a, b) => b[1].length - a[1].length)[0][0];
+    if (!top || COMPILATION_RE.test(top)) return;
+    if (!byArtist.has(top)) byArtist.set(top, []);
+    byArtist.get(top).push(ai);
+  });
+  if (byArtist.size > 1) {
+    const sorted = [...byArtist.entries()].sort((a, b) => b[1].length - a[1].length);
+    const flagged = (sorted[0][1].length === sorted[1][1].length ? sorted : sorted.slice(1)).flatMap(([, ais]) => ais);
+    const desc = sorted.map(([v, ais]) => `"${v}" (${count(ais.length, 'album', 'album')})`).join(', ');
+    add('warning', null, `Album Artist diverso tra gli album: ${desc}.`,
+        rows.filter(r => flagged.includes(r.albumIdx)), 'albumartist');
+  }
+
+  // Two source albums that would be written into the same folder.
+  for (const items of groupBy(plan, p => p.path.split('/')[0].toLowerCase()).values()) {
+    const ais = [...new Set(items.map(p => p.row.albumIdx))];
+    if (ais.length < 2) continue;
+    const names = ais.map(ai => `"${albums[ai].folderName}"`).join(', ');
+    add('warning', null, `Gli album ${names} finirebbero nella stessa cartella "${items[0].path.split('/')[0]}".`,
+        items.filter(p => p.row.albumIdx !== ais[0]).map(p => p.row), 'album');
+  }
+  return issues;
+}

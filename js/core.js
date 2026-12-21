@@ -9,9 +9,12 @@ const WATERMARK_RE = new RegExp([
   'soundcloud-downloader',
 ].join('|'), 'gi');
 
+// "2-05 - Title": disc 2, track 5.
 const DISC_TRACK_RE = /^\s*(\d{1,2})[-_](\d{1,3})\b/;
+// "08 - Title", "08. Title", "08 Title": track 8.
 const TRACK_ONLY_RE = /^\s*(\d{1,3})\s*[-_.]?\s+/;
-const CD_SUBFOLDER_RE = /^(?:cd|disc|disco)\s*0*(\d{1,2})$/i;
+// Disc subfolders: "Disco 1", "CD2", "CD 2", "Disc 1", "Disk 2", "Disque 1", "CD1 - Bonus", "Disc 2 of 2".
+const CD_SUBFOLDER_RE = /^(?:disco|disque|disc|disk|cd)[\s._-]*0*(\d{1,2})(?!\d)/i;
 
 export const FIELD_KEYS = ['title', 'artist', 'albumartist', 'album', 'track', 'disc', 'genre', 'year'];
 
@@ -99,8 +102,15 @@ export function parseSpoticatchAlbumFolder(folderName) {
 }
 
 export function detectCdSubfolder(folderName) {
-  const m = folderName.trim().match(CD_SUBFOLDER_RE);
+  const m = (cleanWatermarks(folderName) || '').match(CD_SUBFOLDER_RE);
   return m ? parseInt(m[1], 10) : null;
+}
+
+// Disc tag as stored in files: "2/3" -> { disc: 2, total: 3 }, "2" -> { disc: 2, total: null }.
+export function parseDiscTag(value) {
+  const m = value === null || value === undefined ? null : String(value).match(/^\s*(\d+)\s*(?:\/\s*(\d+))?/);
+  if (!m) return { disc: null, total: null };
+  return { disc: parseInt(m[1], 10) || null, total: m[2] ? parseInt(m[2], 10) || null : null };
 }
 
 // "3/12" -> 3 ; "abc" -> null

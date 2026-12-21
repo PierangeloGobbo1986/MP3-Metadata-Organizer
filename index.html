@@ -33,6 +33,7 @@
     </div>
     <label class="switch"><input type="checkbox" id="clear-comments"><span>Pulisci commenti incorporati</span></label>
     <div class="group right">
+      <button id="issues-pill" class="pill" type="button" hidden></button>
       <button id="reset-all" class="btn grey" disabled>Reset tutti</button>
       <button id="save-zip" class="btn green" disabled>Scarica ZIP</button>
       <button id="save-dir" class="btn green" disabled hidden>Salva in cartella</button>
@@ -68,6 +69,17 @@
       <table id="table"><thead></thead><tbody></tbody></table>
     </div>
   </main>
+
+  <dialog id="save-dialog" aria-labelledby="dlg-title">
+    <h2 id="dlg-title"></h2>
+    <p id="dlg-intro"></p>
+    <div id="dlg-list"></div>
+    <p id="dlg-note" hidden></p>
+    <div class="dlg-actions">
+      <button id="dlg-cancel" class="btn grey" type="button">Annulla</button>
+      <button id="dlg-ok" class="btn green" type="button">Salva</button>
+    </div>
+  </dialog>
 
   <script src="vendor/jsmediatags.min.js"></script>
   <script src="vendor/jszip.min.js"></script>

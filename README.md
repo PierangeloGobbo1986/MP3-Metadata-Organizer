@@ -2,13 +2,14 @@
 
 Web app per pulire, rinominare e correggere i tag di file MP3, FLAC, M4A, Ogg e Opus (download Spoticatch, SpotiSaver, spotdown e simili), con ricerca opzionale su MusicBrainz. Funziona interamente nel browser: i file non vengono caricati su nessun server. Solo le ricerche su MusicBrainz escono dal computer.
 
-È la traduzione in JavaScript dell'app desktop Python, conservata in `legacy/` come riferimento.
+È nata come traduzione in JavaScript dell'app desktop Python, conservata in `legacy/` solo come riferimento e non più mantenuta.
 
 ## Uso
 
 1. Apri `index.html` da un server web (vedi sotto) oppure la pagina pubblicata con GitHub Pages.
 2. Trascina nella pagina un file, una cartella playlist o una cartella artista, oppure usa **File audio** e **Cartella**.
-3. Modifica la tabella, scegli se serve una fonte **MusicBrainz** per ogni riga, poi salva.
+3. Modifica la tabella e, se serve, scegli una fonte **MusicBrainz**: una release per album in modalità artista, un candidato per traccia nelle playlist.
+4. Correggi le celle evidenziate in rosso, poi salva.
 
 Modalità riconosciute in automatico:
 
@@ -16,17 +17,19 @@ Modalità riconosciute in automatico:
 |---|---|---|
 | un solo file | file singolo | `Artista - Titolo - Anno.mp3` |
 | cartella con MP3 direttamente dentro | playlist | `Artista - Titolo - Anno.mp3` |
-| cartella con sottocartelle album (anche `CD1`, `Disc 2`) | artista | `Album - Anno/NN - Titolo.mp3` (`D-NN` se multi disco) |
+| cartella con sottocartelle album | artista | `Album - Anno/NN - Titolo.mp3` (`D-NN - Titolo` se multidisco) |
+| cartella album con sole sottocartelle disco (`Disco 1`, `CD2`) | artista, un album | come sopra |
 
 ### Funzioni
 
 - Pulizia dei watermark (`[Spoticatch]`, `(SPOTISAVER)`, `spotdown.org`, underscore) in tutte le modalità.
-- Numero di traccia e disco ricavati dal nome file, solo in modalità artista. Ordinamento numerico.
+- Numero di traccia e di disco solo in modalità artista, con ordinamento numerico. Il disco viene preso, in quest'ordine, da una sottocartella dell'album (`Disco 1`, `CD2`, `Disc 1`, `Disk 2`, `CD1 - Bonus`), dal nome del file (`2-05 - Titolo`: disco 2, traccia 5) o dai tag del file (`1/2`). Un album è multidisco se ha almeno due dischi diversi, o se i tag indicano 2 dischi o più. In uscita tutti i dischi stanno nella cartella dell'album, con file `1-05 - Titolo`, `2-01 - Titolo`. Il tag disco è scritto come `1/2` (MP3, M4A) o come DISCNUMBER e DISCTOTAL (FLAC, Ogg, Opus). Un disco inserito a mano in tabella viene sempre salvato.
 - Il nome della cartella dell'album ha la priorità sul tag album esistente.
-- Ricerca MusicBrainz automatica in background. Menu **Fonte (MB)** per riga: `Originale` o `MusicBrainz n/N`. Se scegli un candidato con un album diverso, la traccia finisce nella cartella di quell'album.
+- Ricerca MusicBrainz automatica in background. In modalità artista si sceglie una release per album, nell'intestazione dell'album: imposta album, anno e album artist su tutte le tracce, e titolo e artista abbinati per disco e numero di traccia. Nelle playlist il menu **Fonte (MB)** è per traccia. La scelta cambia solo i campi forniti da MusicBrainz: il resto delle modifiche resta.
+- Controllo di coerenza, attivo mentre lavori e prima del salvataggio. In modalità artista, per ogni album: Album, Anno, Album Artist e Genere uguali su tutte le tracce, numeri di traccia presenti e non ripetuti, disco su tutte le tracce o su nessuna, titoli non vuoti. Questi problemi sono evidenziati in rosso e bloccano il salvataggio. Avvisi in arancione, che non bloccano: Album Artist diverso tra album, Artista che non contiene l'Album Artist (i featuring vanno bene), due album che finirebbero nella stessa cartella, tracce mancanti nella numerazione. Per le compilation (Album Artist "Various Artists") genere e artista non vengono controllati. L'indicatore nella barra apre l'elenco; un clic su un problema seleziona le tracce coinvolte, così una sola modifica le corregge tutte.
 - Selezione multipla con Maiusc o Cmd/Ctrl + clic sul numero di riga. Una modifica in una cella di una riga selezionata vale per tutte le righe selezionate (testo e commento).
-- Pulsante **⇩ tutti** nell'intestazione di Album Artist, Album, Genere e Anno: applica il valore della riga attiva a tutte le righe.
-- **Reset** per riga e **Reset tutti**.
+- Pulsante **⇩ tutti** nell'intestazione di Album Artist, Album, Genere e Anno: applica il valore della riga attiva a tutte le righe, di tutti gli album.
+- **Reset** per riga (in modalità artista mantiene la release scelta per l'album) e **Reset tutti**.
 - Opzione **Pulisci commenti incorporati**, con conferma prima del salvataggio.
 - I file originali non vengono mai modificati: si ottengono copie.
 
@@ -50,7 +53,7 @@ python3 tests/e2e.py            # MP3, test completo in Chrome (playwright, muta
 python3 tests/e2e_formats.py    # FLAC, M4A, Ogg, Opus (serve anche ffmpeg)
 ```
 
-Struttura: `js/core.js` (pulizia e parsing), `js/scan.js` (modalità, righe, piano di salvataggio), `js/tags.js` (lettura e scrittura dei tag, MP3), `js/ffmpeg.js` (FLAC, M4A, Ogg, Opus), `js/musicbrainz.js`, `js/input.js` (drag and drop e selettori), `js/app.js` (interfaccia). Le librerie in `vendor/` sono `browser-id3-writer`, `jsmediatags`, `JSZip` e `ffmpeg.wasm`. Il nucleo di ffmpeg è GPL-2.0-or-later: vedi `vendor/NOTICE.md`.
+Struttura: `js/core.js` (pulizia e parsing), `js/scan.js` (modalità, righe, dischi, scelte MusicBrainz, piano di salvataggio), `js/validate.js` (controllo di coerenza), `js/tags.js` (lettura e scrittura dei tag, MP3), `js/ffmpeg.js` (FLAC, M4A, Ogg, Opus), `js/musicbrainz.js`, `js/input.js` (drag and drop e selettori), `js/app.js` (interfaccia). Le librerie in `vendor/` sono `browser-id3-writer`, `jsmediatags`, `JSZip` e `ffmpeg.wasm`. Il nucleo di ffmpeg è GPL-2.0-or-later: vedi `vendor/NOTICE.md`.
 
 ### Icona e installazione
 

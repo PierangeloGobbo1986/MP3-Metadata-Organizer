@@ -22,6 +22,14 @@ function throttled(url) {
 const esc = s => String(s).replace(/(["\\])/g, '\\$1');
 const credit = ac => (ac || []).map(a => (a.name || '') + (a.joinphrase || '')).join('');
 
+const formatSummary = media => {
+  const counts = new Map();
+  for (const m of media || []) if (m.format) counts.set(m.format, (counts.get(m.format) || 0) + 1);
+  return [...counts].map(([f, n]) => (n > 1 ? `${n}×${f}` : f)).join(' + ') || null;
+};
+
+// Album releases (artist mode). Each candidate carries its track list with
+// disc, position, title and track artist (featurings included).
 export async function searchAlbumCandidates(album, artist, limit = 5) {
   try {
     let q = `release:"${esc(album)}"`;
@@ -31,16 +39,23 @@ export async function searchAlbumCandidates(album, artist, limit = 5) {
     for (const r of data.releases || []) {
       const tracks = [];
       try {
-        const d = await throttled(`${BASE}/release/${r.id}?inc=recordings&fmt=json`);
+        const d = await throttled(`${BASE}/release/${r.id}?inc=recordings+artist-credits&fmt=json`);
         for (const m of d.media || []) {
           for (const t of m.tracks || []) {
-            tracks.push({ position: t.position,
-                          title: (t.recording && t.recording.title) || t.title, disc: m.position });
+            tracks.push({
+              disc: m.position, position: t.position,
+              title: t.title || (t.recording && t.recording.title) || null,
+              artist: credit(t['artist-credit']) || credit(t.recording && t.recording['artist-credit']) || null,
+            });
           }
         }
       } catch (_) { /* keep the release without tracks */ }
-      out.push({ id: r.id, title: r.title, artist: credit(r['artist-credit']) || artist || '',
-                 year: (r.date || '').slice(0, 4), tracks });
+      out.push({
+        id: r.id, title: r.title, artist: credit(r['artist-credit']) || artist || '',
+        year: (r.date || '').slice(0, 4), trackCount: r['track-count'] || tracks.length || null,
+        format: formatSummary(r.media), country: r.country || null, disambiguation: r.disambiguation || null,
+        tracks,
+      });
     }
     return out;
   } catch (e) { console.warn('MusicBrainz album search failed', e); return []; }
