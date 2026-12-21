@@ -27,10 +27,7 @@
   </header>
 
   <section class="toolbar card">
-    <div class="group">
-      <button id="pick-files" class="btn blue" type="button">File audio</button>
-      <button id="pick-folder" class="btn blue" type="button">Cartella</button>
-    </div>
+    <button id="home" class="btn blue" type="button" title="Torna alla pagina iniziale per caricare altri file" hidden>⌂ Home</button>
     <label class="switch"><input type="checkbox" id="clear-comments"><span>Pulisci commenti incorporati</span></label>
     <div class="group right">
       <button id="issues-pill" class="pill" type="button" title="Mostra i controlli di coerenza" hidden></button>
@@ -42,7 +39,7 @@
     <input type="file" id="folder-input" webkitdirectory hidden>
   </section>
 
-  <div id="status" role="status">Trascina qui un file, una playlist o la cartella di un artista, oppure usa i pulsanti.</div>
+  <div id="status" role="status"></div>
 
   <main>
     <section id="dropzone" class="card">

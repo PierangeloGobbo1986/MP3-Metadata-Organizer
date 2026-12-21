@@ -21,6 +21,7 @@ function remember() {
 export function change(mutate) {
   remember();
   mutate();
+  state.dirty = true;
   hooks.changed();
 }
 

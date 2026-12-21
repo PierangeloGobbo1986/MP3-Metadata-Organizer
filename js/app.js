@@ -13,8 +13,11 @@ import { VERSION, VERSION_DATE } from './version.js';
 import { undo, canUndo, clearHistory } from './history.js';
 import { refreshIssues, initIssueDialog } from './issues.js';
 import { saveZip } from './save.js';
-import { renderTable, syncAll, syncSource, syncAlbumHeader, selectAll, resetAll, pendingEdit } from './table.js';
+import { renderTable, showStartPage, syncAll, syncSource, syncAlbumHeader, selectAll, resetAll, pendingEdit } from './table.js';
 import { state, hooks, $, setStatus, isArtist, albums, count } from './state.js';
+
+const START_MESSAGE = 'Trascina qui un file, una playlist o la cartella di un artista, oppure usa i pulsanti.';
+const UNSAVED = 'Ci sono modifiche non ancora salvate nello ZIP.';
 
 // After every change of the data: checks, highlights, undo button.
 hooks.changed = () => {
@@ -25,6 +28,7 @@ hooks.changed = () => {
 // ---------- loading ----------
 
 async function load(entries) {
+  if (state.dirty && !confirm(`${UNSAVED} Caricare i nuovi file e perderle?`)) return;
   const structure = scan.detectInput(entries);
   if (!structure) {
     setStatus('Nessun file audio supportato trovato (MP3, FLAC, Ogg, Opus, M4A).');
@@ -33,7 +37,7 @@ async function load(entries) {
   const token = ++state.token;
   Object.assign(state, {
     structure, mode: structure.mode, rootName: structure.rootName || '',
-    rows: [], issues: [], selected: new Set(), active: null, dismissed: new Set(),
+    rows: [], issues: [], selected: new Set(), active: null, dismissed: new Set(), dirty: false,
   });
   clearHistory();
   const needsFfmpeg = entries.some(e => /\.(flac|ogg|opus|m4a|mp4)$/i.test(e.path.at(-1)));
@@ -46,8 +50,30 @@ async function load(entries) {
   state.rows = rows;
   renderTable();
   hooks.changed();
-  for (const id of ['reset-all', 'save-zip']) $(id).disabled = false;
+  setToolbar(true);
   lookupMusicBrainz(token);
+}
+
+// "Home": back to the start page, ready for the next folder.
+function goHome() {
+  if (state.dirty && !confirm(`${UNSAVED} Tornare alla pagina iniziale e perderle?`)) return;
+  state.token++;   // stops the MusicBrainz lookups still running
+  Object.assign(state, {
+    structure: null, mode: null, rootName: '',
+    rows: [], issues: [], selected: new Set(), active: null, dismissed: new Set(), dirty: false,
+  });
+  clearHistory();
+  showStartPage();
+  hooks.changed();
+  setToolbar(false);
+  setStatus(START_MESSAGE);
+  window.scrollTo(0, 0);
+}
+
+// Toolbar buttons that only make sense with files loaded.
+function setToolbar(loaded) {
+  $('home').hidden = !loaded;
+  for (const id of ['reset-all', 'save-zip']) $(id).disabled = !loaded;
 }
 
 function loadSummary() {
@@ -108,12 +134,9 @@ function undoLast() {
 $('app-version').textContent = `v${VERSION}`;
 $('app-version').title = `Versione ${VERSION} del ${VERSION_DATE.split('-').reverse().join('/')}`;
 
-const pickFiles = () => $('file-input').click();
-const pickFolder = () => $('folder-input').click();
-$('pick-files').onclick = pickFiles;
-$('pick-folder').onclick = pickFolder;
+setStatus(START_MESSAGE);
 for (const button of document.querySelectorAll('[data-pick]')) {
-  button.onclick = button.dataset.pick === 'files' ? pickFiles : pickFolder;
+  button.onclick = () => $(button.dataset.pick === 'files' ? 'file-input' : 'folder-input').click();
 }
 for (const id of ['file-input', 'folder-input']) {
   $(id).onchange = e => {
@@ -121,6 +144,7 @@ for (const id of ['file-input', 'folder-input']) {
     e.target.value = '';
   };
 }
+$('home').onclick = goHome;
 $('undo').onclick = undoLast;
 $('reset-all').onclick = resetAll;
 $('save-zip').onclick = saveZip;

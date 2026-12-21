@@ -31,6 +31,7 @@ export async function saveZip() {
       setStatus('Creazione dello ZIP…');
       const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
       download(blob, `${core.sanitizeFilename(state.rootName || 'MP3 organizzati')} organizzato.zip`);
+      state.dirty = errors.length > 0;   // everything saved: "Home" will not ask for confirmation
     }
     let message = written ? `${count(written, 'file salvato', 'file salvati')} nello ZIP scaricato.` : 'Nessun file salvato.';
     if (errors.length) message += `\n${count(errors.length, 'errore', 'errori')}:\n${errors.slice(0, 10).join('\n')}`;

@@ -11,6 +11,7 @@ export const state = {
   active: null,          // id of the row last clicked or edited: the source for "⇩ selezionate"
   issues: [],            // consistency issues on screen (warnings marked "Risolto" excluded)
   dismissed: new Set(),  // ids of the warnings marked "Risolto"
+  dirty: false,          // changes made since loading or since the last ZIP
 };
 
 // Set by app.js: runs after every change of the data (checks, highlights, undo button).

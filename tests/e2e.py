@@ -248,6 +248,14 @@ def main():
             page.wait_for_function("document.getElementById('status').textContent.includes('salvati')")
             print(page.inner_text('#status'))
 
+            # Home after saving: straight back to the start page, nothing to confirm.
+            assert page.is_visible('#home') and page.locator('#pick-files').count() == 0
+            page.click('#home')
+            assert page.is_visible('#dropzone') and page.is_hidden('#table-wrap') and page.is_hidden('#home')
+            assert page.is_disabled('#save-zip') and page.is_hidden('#issues-pill') and page.is_disabled('#undo')
+            assert page.inner_text('#status').startswith('Trascina qui')
+            page.screenshot(path='/tmp/e2e_home.png')
+
             # An album folder dropped on its own, with disc subfolders, is one album.
             page.set_input_files('#folder-input', homework)
             wait_ready(page)
@@ -255,6 +263,15 @@ def main():
             assert len(t) == 3 and [t[n]['disc'] for n in ('01 - Alpha.mp3', '02 - Beta.mp3', '01 - Gamma.mp3')] == ['1', '1', '2'], t
             assert page.locator('tr.sep').count() == 1
             assert 'cartella album' in page.inner_text('#status')
+
+            # Home with unsaved changes asks first: cancel keeps the table, confirm goes back.
+            edit(page, '01 - Alpha.mp3', 'title', 'Changed')
+            page.once('dialog', lambda d: d.dismiss())
+            page.click('#home')
+            assert page.is_visible('#table-wrap') and table(page)['01 - Alpha.mp3']['title'] == 'Changed'
+            page.once('dialog', lambda d: d.accept())
+            page.click('#home')
+            assert page.is_visible('#dropzone') and page.is_hidden('#table-wrap')
 
             # "ARTIST___01_Title_-_..." files without tags: track and title from the name,
             # artist and album from the folders; consistent, so no dialog.

@@ -10,6 +10,7 @@ Web app per pulire, rinominare e correggere i tag di file MP3, FLAC, M4A, Ogg e 
 2. Trascina nella pagina un file, una cartella playlist o una cartella artista, oppure usa **File audio** e **Cartella**.
 3. Correggi la tabella. Se serve, scegli una fonte **MusicBrainz**: una release per album in modalità artista, un candidato per traccia nelle playlist.
 4. Risolvi le celle in rosso, controlla gli avvisi in arancione, poi premi **Scarica ZIP**.
+5. Premi **⌂ Home** per tornare alla pagina iniziale e trascinare la cartella successiva. Se ci sono modifiche non ancora salvate nello ZIP, viene chiesta conferma (lo stesso vale se trascini nuovi file sulla tabella).
 
 Modalità riconosciute in automatico:
 
@@ -67,6 +68,7 @@ Il numero di versione compare accanto al nome dell'app (definito in `js/version.
 
 | Versione | Data | Novità |
 |---|---|---|
+| 1.9.0 | 21/12/2026 | Pulsante Home al posto di File audio e Cartella, con conferma se ci sono modifiche non salvate |
 | 1.8.0 | 21/12/2026 | ⇩ solo sulle tracce selezionate; selezione di album e di tutte le tracce; Annulla (Cmd+Z); Risolto sugli avvisi; tolto Salva in cartella; codice riorganizzato in moduli |
 | 1.7.0 | 21/12/2026 | Colonne allargabili |
 | 1.6.0 | 21/12/2026 | Numero di versione accanto al nome dell'app |
@@ -93,7 +95,7 @@ L'app non richiede build: sono file statici. Ad ogni modifica pubblicata si aggi
 | File | Compito |
 |---|---|
 | `index.html`, `css/style.css` | Pagina e stile |
-| `js/app.js` | Avvio: caricamento dei file, ricerche MusicBrainz, pulsanti, tastiera, drag and drop |
+| `js/app.js` | Avvio: caricamento dei file, Home, ricerche MusicBrainz, pulsanti, tastiera, drag and drop |
 | `js/state.js` | Stato condiviso della pagina e piccole funzioni di supporto |
 | `js/table.js` | Tabella: disegno, selezione, modifiche, ⇩ selezionate, larghezza colonne, evidenziazioni |
 | `js/issues.js` | Controllo di coerenza a schermo: indicatore, finestra, Risolto, conferma prima di salvare |

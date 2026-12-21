@@ -100,6 +100,17 @@ export function renderTable() {
   $('table-wrap').hidden = false;
 }
 
+// Back to the start page: empty table, drop area visible.
+export function showStartPage() {
+  trFor.clear(); tdFor.clear(); headerFor.clear();
+  const table = $('table');
+  table.querySelector('colgroup')?.remove();
+  table.tHead.innerHTML = '';
+  table.tBodies[0].innerHTML = '';
+  $('table-wrap').hidden = true;
+  $('dropzone').hidden = false;
+}
+
 function renderColumns(table, keys) {
   table.querySelector('colgroup')?.remove();
   const colgroup = document.createElement('colgroup');

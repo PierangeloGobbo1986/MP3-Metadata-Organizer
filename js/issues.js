@@ -12,10 +12,10 @@ let dialog = null;   // { saving, clearCount, resolve } while the dialog is open
 
 // Runs the checks again and updates every place that shows them.
 export function refreshIssues() {
-  if (!state.rows.length) return;
-  const plan = scan.planOutput(state.mode, state.rows, albums());
-  state.issues = validate(state.mode, state.rows, albums(), plan)
-    .filter(i => !(i.level === 'warning' && state.dismissed.has(i.id)));
+  state.issues = state.rows.length
+    ? validate(state.mode, state.rows, albums(), scan.planOutput(state.mode, state.rows, albums()))
+      .filter(i => !(i.level === 'warning' && state.dismissed.has(i.id)))
+    : [];
   markIssues(state.issues);
   updateIndicator();
   if (dialog) renderDialog();   // keeps an open dialog in step (after "Risolto" or an undo)
