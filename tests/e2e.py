@@ -2,12 +2,14 @@
 
 Artist folder with a single-disc album, three multi-disc albums (disc from "Disco 1/2"
 subfolders, from "2-05 - Title" file names, from tags) and two loose tracks next to them
-(single tracks: first in the table, green, saved at the top of the ZIP); section colours.
+(single tracks: first in the table, green, saved at the top of the ZIP, track number kept);
+section colours.
 Guide button and guide page, column
 resizing, drops ignored on the table page, consistency check that blocks the save,
 album-level MusicBrainz release, undo (Ctrl+Z, "Undo", after "Reset all"), multi-row edit,
 "⇩ selected", album and Ctrl+A selection, "Resolved" on a warning, ZIP output and the tags
-written, Home. Then an album folder loaded on its own, and "ARTIST___01_Title_-_..." names.
+written, Home. Then an album folder loaded on its own, and "ARTIST___01_Title_-_..." names
+in an album folder and loose next to it.
 
 Run: python3 tests/e2e.py   (needs playwright, mutagen, Google Chrome)
 """
@@ -100,6 +102,8 @@ def main():
     joss_names = ['JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3', 'JOSS_STONE___02_This_Aint_Love_-_DIG_IT_New_Roots_128k.mp3']
     for name in joss_names:
         make_mp3(f'{joss}/New Roots/{name}', encoder_only=True)
+    joss_loose = 'JOSS_STONE___05_Right_To_Be_Wrong_-_DIG_IT_x_128k.mp3'   # loose next to the album folder
+    make_mp3(f'{joss}/{joss_loose}', encoder_only=True)
 
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '-d', ROOT],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -136,13 +140,13 @@ def main():
             assert t['01 - Song_1 (SPOTISAVER).mp3']['disc'] == '' and t['01 - Song_1 (SPOTISAVER).mp3']['album'] == 'Discover'
             assert t['02 - Beta.mp3']['albumartist'] == 'Daft Punk'
 
-            # Single tracks: at the top, artist from the folder, no track or disc cells, rest to fill in.
+            # Single tracks: at the top, artist from the folder, track from tags or name, no disc cell, rest to fill in.
             assert page.inner_text('#table tbody tr:first-child').startswith('♪ Single tracks')
             singles = ['Daft Punk - Aerodynamic.mp3', 'One More Time.mp3']
             assert list(t)[:2] == singles, list(t)
             assert t['One More Time.mp3'] == {'title': 'One More Time', 'artist': 'Daft Punk', 'albumartist': 'Daft Punk',
-                                              'album': '', 'genre': '', 'year': '', '__comment': ''}, t['One More Time.mp3']
-            assert t['Daft Punk - Aerodynamic.mp3']['title'] == 'Aerodynamic'
+                                              'album': '', 'track': '', 'genre': '', 'year': '', '__comment': ''}, t['One More Time.mp3']
+            assert (t['Daft Punk - Aerodynamic.mp3']['title'], t['Daft Punk - Aerodynamic.mp3']['track']) == ('Aerodynamic', '4')
             assert page.locator('tr.sep').count() == 5 and '2 single tracks' in page.inner_text('#status')
             # Colours: single tracks green, one shade per track; albums light blue, one shade per album.
             tones = page.evaluate("""() => [...document.querySelectorAll('#table tbody tr')].map(tr =>
@@ -244,16 +248,16 @@ def main():
             assert [t[n]['genre'] for n in songs] == ['Electronic'] * 3 and t['1-01 - Intro.mp3']['genre'] == ''
             page.screenshot(path='/tmp/e2e_table.png')
 
-            # Single tracks are filled in by hand; a track number typed for several rows skips them.
+            # Single tracks are filled in by hand; a disc number typed for several rows skips them.
             edit(page, 'One More Time.mp3', 'year', '2000')
             row(page, 'One More Time.mp3').locator('td.num').click()
             row(page, '01 - Alpha.mp3').locator('td.num').click(modifiers=['Control'])
-            edit(page, '01 - Alpha.mp3', 'track', '7')
+            edit(page, '01 - Alpha.mp3', 'disc', '2')
             fields = lambda name: page.evaluate("n => window.__app.state.rows.find(r => r.entry.path.at(-1) === n).fields", name)
-            assert fields('01 - Alpha.mp3')['track'] == '7' and fields('One More Time.mp3')['track'] is None
+            assert fields('01 - Alpha.mp3')['disc'] == '2' and fields('One More Time.mp3')['disc'] is None
             page.click('h1')
             page.keyboard.press('Control+z')
-            assert table(page)['01 - Alpha.mp3']['track'] == '1' and table(page)['One More Time.mp3']['year'] == '2000'
+            assert table(page)['01 - Alpha.mp3']['disc'] == '1' and table(page)['One More Time.mp3']['year'] == '2000'
             page.click('tr.sep:has-text("Single tracks") button.folder')
             assert page.locator('#table tbody tr.selected').count() == 2
 
@@ -342,7 +346,8 @@ def main():
             page.set_input_files('#folder-input', joss)
             wait_ready(page)
             t = table(page)
-            assert [(t[n]['track'], t[n]['title'], t[n]['artist'], t[n]['album']) for n in joss_names] == [
+            assert [(t[n]['track'], t[n]['title'], t[n]['artist'], t[n]['album']) for n in [joss_loose, *joss_names]] == [
+                ('5', 'Right To Be Wrong', 'Joss Stone', ''),
                 ('1', 'Love Me', 'Joss Stone', 'New Roots'), ('2', 'This Aint Love', 'Joss Stone', 'New Roots')], t
             assert page.inner_text('#issues-pill') == 'All consistent'
             with page.expect_download() as dl:
@@ -385,15 +390,18 @@ def main():
         omt = tags('Daft Punk - One More Time - 2000.mp3')[0]
         assert (omt['TIT2'], omt['TPE1'], omt['TPE2'], omt['TDRC']) == ('One More Time', 'Daft Punk', 'Daft Punk', '2000'), omt
         assert not {'TALB', 'TRCK', 'TPOS'} & set(omt), omt
-        assert 'TRCK' not in tags('Daft Punk - Aerodynamic.mp3')[0]
+        assert tags('Daft Punk - Aerodynamic.mp3')[0]['TRCK'] == '4'
 
         zj = zipfile.ZipFile(out_joss)
         jn = sorted(n for n in zj.namelist() if not n.endswith('/'))
-        assert jn == ['New Roots/01 - Love Me.mp3', 'New Roots/02 - This Aint Love.mp3'], jn
+        assert jn == ['Joss Stone - Right To Be Wrong.mp3', 'New Roots/01 - Love Me.mp3', 'New Roots/02 - This Aint Love.mp3'], jn
         dj = tempfile.mkdtemp(dir=tmp)
         zj.extractall(dj)
         love = ID3(os.path.join(dj, 'New Roots/01 - Love Me.mp3'))
         assert (str(love['TIT2']), str(love['TRCK']), str(love['TPE1']), str(love['TALB'])) == ('Love Me', '1', 'Joss Stone', 'New Roots')
+        loose = ID3(os.path.join(dj, 'Joss Stone - Right To Be Wrong.mp3'))
+        assert (str(loose['TIT2']), str(loose['TRCK']), str(loose['TPE1'])) == ('Right To Be Wrong', '5', 'Joss Stone')
+        assert 'TALB' not in loose and 'TPOS' not in loose
         print('E2E OK')
     finally:
         srv.terminate()

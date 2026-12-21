@@ -9,7 +9,7 @@ import { state, $, setStatus, isArtist, albums, rowsOfAlbum, count } from './sta
 const LABELS = { title: 'Title', artist: 'Artist', albumartist: 'Album Artist', album: 'Album',
                  track: 'Track', disc: 'Disc', genre: 'Genre', year: 'Year' };
 const ARTIST_COLS = ['title', 'artist', 'albumartist', 'album', 'track', 'disc', 'genre', 'year'];
-const SIMPLE_COLS = ['title', 'artist', 'albumartist', 'album', 'genre', 'year'];
+const SIMPLE_COLS = ['title', 'artist', 'albumartist', 'album', 'track', 'genre', 'year'];
 // Columns whose header has the "⇩ selected" button.
 const COPY_DOWN = new Set(['albumartist', 'album', 'genre', 'year']);
 
@@ -19,8 +19,8 @@ const trFor = new Map();
 const tdFor = new Map();
 const headerFor = new Map();
 
-// Loose tracks (single tracks of an artist folder) have no track and disc numbers.
-const hasCell = (row, key) => row.albumIdx >= 0 || (key !== 'track' && key !== 'disc');
+// Loose tracks (single tracks of an artist folder) have no disc number.
+const hasCell = (row, key) => row.albumIdx >= 0 || key !== 'disc';
 const rowById = id => state.rows.find(r => r.id === id);
 
 // ---------- column widths ----------
@@ -225,7 +225,8 @@ function singlesHeader(colCount) {
   name.onclick = () => selectRows(state.rows.filter(r => r.albumIdx < 0).map(r => r.id));
   const hint = document.createElement('span');
   hint.className = 'sep-hint';
-  hint.textContent = 'Artist from the folder; fill in the rest. Saved at the top of the ZIP as Artist - Title - Year.';
+  hint.textContent = 'Track and title from the file name, artist from the folder; fill in the rest. '
+    + 'Saved at the top of the ZIP as Artist - Title - Year.';
   const badges = document.createElement('span');
   badges.className = 'badges';
   inner.append(name, hint, badges);

@@ -219,12 +219,33 @@ test('artist folder of "ARTIST___01_Title_-_..." files: track and title from the
   assert.deepEqual(issues(), []);
 });
 
-test('playlist: the same names give artist and title; "Artist - Title" names unchanged', async () => {
-  const { rows } = await load([E('P', 'JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3'),
-    E('P', 'Paul Simon - 50 Ways to Leave Your Lover.mp3')]);
-  const byName = n => rows.find(r => r.entry.path.at(-1).startsWith(n)).fields;
-  assert.deepEqual([byName('JOSS').artist, byName('JOSS').title], ['JOSS STONE', 'Love Me']);
-  assert.deepEqual([byName('Paul').artist, byName('Paul').title], ['Paul Simon', '50 Ways to Leave Your Lover']);
+test('playlist: track and title from numbered names; titles starting with a number stay whole', async () => {
+  const { rows, plan } = await load(['JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3', 'Paul Simon - 50 Ways to Leave Your Lover.mp3',
+    '7 Years.mp3', '3 Doors Down - Kryptonite.mp3', '05. Song.mp3', '2-05 - Other.mp3'].map(n => E('P', n)));
+  const f = n => row(rows, n).fields;
+  const got = n => [f(n).track, f(n).artist, f(n).title, f(n).disc];
+  assert.deepEqual(got('JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3'), [1, 'JOSS STONE', 'Love Me', null]);
+  assert.deepEqual(got('Paul Simon - 50 Ways to Leave Your Lover.mp3'), [null, 'Paul Simon', '50 Ways to Leave Your Lover', null]);
+  assert.deepEqual(got('7 Years.mp3'), [null, null, '7 Years', null]);
+  assert.deepEqual(got('3 Doors Down - Kryptonite.mp3'), [null, '3 Doors Down', 'Kryptonite', null]);
+  assert.deepEqual(got('05. Song.mp3'), [5, null, 'Song', null]);
+  assert.deepEqual(got('2-05 - Other.mp3'), [5, null, 'Other', null]);
+  const joss = plan().find(p => p.row.entry.path.at(-1).startsWith('JOSS'));
+  assert.deepEqual([joss.path, joss.fields.track, joss.fields.disc], ['JOSS STONE - Love Me.mp3', 1, null]);
+});
+
+test('artist folder with an album folder and a loose numbered track: every number and title from the names', async () => {
+  const album = ['JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3', 'JOSS_STONE___02_This_Aint_Love_-_DIG_IT_New_Roots_128k.mp3'];
+  const { rows, plan, issues } = await load([E('Joss Stone', 'JOSS_STONE___05_Right_To_Be_Wrong_-_DIG_IT_x_128k.mp3'),
+    ...album.map(n => E('Joss Stone', 'New Roots', n))]);
+  assert.deepEqual(rows.map(r => [r.albumIdx, r.fields.track, r.fields.disc, r.fields.title, r.fields.artist, r.fields.album]), [
+    [-1, 5, null, 'Right To Be Wrong', 'Joss Stone', null],
+    [0, 1, null, 'Love Me', 'Joss Stone', 'New Roots'],
+    [0, 2, null, 'This Aint Love', 'Joss Stone', 'New Roots']]);
+  const p = plan();
+  assert.deepEqual(paths(p), ['Joss Stone - Right To Be Wrong.mp3', 'New Roots/01 - Love Me.mp3', 'New Roots/02 - This Aint Love.mp3']);
+  assert.equal(p[0].fields.track, 5);
+  assert.deepEqual(issues(), []);
 });
 
 test('single tracks: first in the table, artist from the folder, rest from tags or name, saved at the top of the ZIP', async () => {

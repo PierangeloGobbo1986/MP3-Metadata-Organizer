@@ -98,24 +98,32 @@ function normalizeTags(fields) {
   return f;
 }
 
+// In the name of a loose track, a leading number is a track number only when it
+// cannot be part of the title: zero-padded ("01 Title"), with a disc ("2-05 Title")
+// or followed by a separator ("1 - Title", "5. Title"). "7 Years", "21 Guns" and
+// "3 Doors Down - Kryptonite" are titles (and artists), not numbers.
+const LOOSE_NUMBER_RE = /^(?:0\d|\d{1,2}-\d{2}(?!\d)|\d{1,3}\s*[-._](?!\d))/;
+
 // Fields of a loose track: tags first, then the file name ("Artist - Title - Year",
 // "01 - Title", "ARTIST___01_Title_-_..."), then the fallbacks (artist from the
-// folder for single tracks, album "Unknown" in playlists). No track or disc.
+// folder for single tracks, album "Unknown" in playlists). Track number from the
+// tags or the name; no disc number.
 function looseTrackFields(entry, tagFields, fallback) {
   const f = normalizeTags(tagFields);
   const stem = core.splitExt(fileName(entry))[0];
   const cleaned = core.cleanWatermarks(stem);
   const named = core.parseTrackFileName(stem);
+  const numbered = named.scheme === 'prefixed' || (named.scheme === 'leading' && LOOSE_NUMBER_RE.test(cleaned));
   const guess = named.scheme === 'prefixed' ? { artist: named.artist, title: named.title, year: null }
-    : named.scheme === 'leading' ? { artist: null, title: named.title, year: null }
+    : numbered ? { artist: null, title: named.title, year: null }
     : core.parseArtistTitleYear(cleaned);
   if (!f.title) f.title = guess.title || cleaned;
   if (!f.artist) f.artist = fallback.artist || guess.artist;
   if (!f.year) f.year = guess.year;
   if (!f.albumartist) f.albumartist = f.artist;
   if (!f.album) f.album = fallback.album;
+  if (!f.track && numbered) f.track = named.track;
   cleanCommon(f);
-  f.track = null;
   f.disc = null;
   return f;
 }
@@ -282,7 +290,8 @@ export function planOutput(mode, rows, albums) {
       f.disc = core.toInt(f.disc);
       wanted = `${dir}/${core.buildTrackFilename(f.track, f.disc, f.title, multiDisc.get(row.albumIdx), ext)}`;
     } else {                             // loose track, at the top of the ZIP: "Artist - Title - Year"
-      f.track = null; f.disc = null;
+      f.track = core.toInt(f.track);     // kept in the tag only
+      f.disc = null;
       wanted = core.buildSingleFilename(f.artist, f.title, f.year, ext);
     }
     return { row, path: core.uniquePath(wanted, used), wanted, fields: f };

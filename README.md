@@ -30,16 +30,16 @@ Modes, recognised automatically:
 
 - Watermarks (`[Spoticatch]`, `(SPOTISAVER)`, `spotdown.org`, underscores) are removed in every mode.
 - The album folder name wins over the album tag of the files; the artist comes from the tags or from the artist folder.
-- Track number and title come from the tags, or from the file name when the tags lack them: `01 - Title`, `2-05 - Title` (disc 2, track 5) and `ARTIST___01_Title_-_anything_128k`, typical of some downloaders (the title is the text between the number and the first ` - `; the rest is dropped).
+- Track number and title come from the tags, or from the file name when the tags lack them: `01 - Title`, `2-05 - Title` (disc 2, track 5) and `ARTIST___01_Title_-_anything_128k`, typical of some downloaders (the title is the text between the number and the first ` - `; the rest is dropped). For loose tracks (single tracks, playlists) a leading number counts only with a leading zero (`01 Title`), a disc (`2-05 Title`) or a separator after it (`1 - Title`, `5. Title`): names such as `7 Years` or `3 Doors Down - Kryptonite` stay whole.
 - Disc number (artist mode), in this order: a disc subfolder of the album (`Disc 1`, `Disco 2`, `CD2`, `Disk 1`, `CD1 - Bonus`), the file name (`2-05 - Title`), the tags (`1/2`). An album is multi-disc when it has two different discs, or when its tags say 2 discs or more. All discs are saved in the album folder (`1-05 - Title`, `2-01 - Title`); the disc tag holds the disc number only. A disc typed in the table is always saved.
 - Tracks sorted numerically (2 before 11).
-- **Single tracks** (artist mode): loose files directly in the artist folder, next to the album folders. Artist from the tags or the artist folder name, title from the tags or the file name; album, genre and year from the tags when present, otherwise left empty to fill in. No track or disc number, no MusicBrainz search.
+- **Single tracks** (artist mode): loose files directly in the artist folder, next to the album folders. Artist from the tags or the artist folder name; title and track number from the tags or the file name; album, genre and year from the tags when present, otherwise left empty to fill in. No disc number, no MusicBrainz search.
 
 ### Editing
 
 - **Sections and colours**: in artist mode the single tracks come first, under **♪ Single tracks**, then the albums; a thick line separates the sections. Single tracks (and playlist tracks) are green, album tracks light blue, with a lighter and a darker shade alternating from one single track, or one album, to the next. Selected rows turn lavender.
 - **Selection**: click a row number for one track, Shift+click for a range, Cmd+click (Ctrl+click on Windows) to add or remove a track, click an album name for all its tracks (**♪ Single tracks** for all single tracks), Cmd+A outside the cells for all tracks.
-- **Multi-row edit**: a value typed in a selected row goes to every selected track (track and disc numbers skip the single tracks).
+- **Multi-row edit**: a value typed in a selected row goes to every selected track (disc numbers skip the single tracks).
 - **⇩ selected** (headers of Album Artist, Album, Genre, Year): copies the value of the active row (bold number) into the selected tracks only.
 - **Undo**: Cmd+Z (Ctrl+Z) or **↶ Undo**, one step at a time: edits, ⇩ selected, MusicBrainz choices, Reset, Reset all, Resolved. While still typing in a cell, Cmd+Z first undoes the typing.
 - **Reset** per row (in artist mode the album's MusicBrainz release is kept) and **Reset all**.
@@ -59,7 +59,7 @@ Always on; the indicator in the toolbar opens the list, and clicking an item sel
 
 ### Saving
 
-**Download ZIP** builds a ZIP with the renamed, re-tagged copies, already in album folders, and downloads it. Single tracks go at the top of the ZIP, next to the album folders, as in the folder loaded. With **Clear embedded comments** on, the files' comments are removed (after confirmation). The ZIP is built in memory: for very large libraries (over 1–2 GB) work one artist at a time.
+**Download ZIP** builds a ZIP with the renamed, re-tagged copies, already in album folders, and downloads it. Single tracks go at the top of the ZIP, next to the album folders, as in the folder loaded; their track number, like that of playlist tracks, goes in the tag only. With **Clear embedded comments** on, the files' comments are removed (after confirmation). The ZIP is built in memory: for very large libraries (over 1–2 GB) work one artist at a time.
 
 ## Formats and limits
 
@@ -73,6 +73,7 @@ The version number is shown next to the app name (set in `js/version.js`). If it
 
 | Version | Date | Changes |
 |---|---|---|
+| 1.12.0 | 21/12/2026 | Track number and title from the file name also for single tracks and playlist tracks (Track column in every mode, number written in the tag); names starting with a number (`7 Years`) stay whole |
 | 1.11.0 | 21/12/2026 | Artist folders with loose tracks next to the albums: single tracks first in the table and at the top of the ZIP; green and light-blue rows with alternating shades, thick lines between sections |
 | 1.10.0 | 21/12/2026 | App, messages and README in English; user guide (guide.html) with a Guide button on both pages; files loaded only from the start page |
 | 1.9.0 | 21/12/2026 | Home button instead of the two file-picker buttons, with confirmation when changes are not saved |

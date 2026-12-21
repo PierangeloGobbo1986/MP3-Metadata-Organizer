@@ -104,9 +104,10 @@
     <h3>Single tracks (artist mode)</h3>
     <ul>
       <li>Loose audio files directly in the artist folder, next to the album folders.</li>
-      <li><b>Artist</b>: from the tags; otherwise the name of the artist folder. <b>Title</b>: from the tags; otherwise from the file name.</li>
+      <li><b>Artist</b>: from the tags; otherwise the name of the artist folder.</li>
+      <li><b>Title</b> and <b>track number</b>: from the tags; otherwise from the file name (see the table below).</li>
       <li>Album, genre and year: from the tags when present; otherwise empty, for you to fill in.</li>
-      <li>No track or disc number, and no MusicBrainz search.</li>
+      <li>No disc number, and no MusicBrainz search.</li>
     </ul>
     <h3>Title and track number</h3>
     <p>Taken from the tags. When the tags do not have them, from the file name:</p>
@@ -116,6 +117,7 @@
       <tr><td><code>2-05 - Love Me.mp3</code></td><td>5, disc 2</td><td>Love Me</td></tr>
       <tr><td><code>JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3</code></td><td>1</td><td>Love Me (what follows " - " is dropped)</td></tr>
     </table>
+    <p class="note">Loose tracks (single tracks, playlists): a number at the start of the name counts as the track number only when it has a leading zero (<code>01 Love Me</code>), a disc (<code>2-05 Love Me</code>) or a separator after it (<code>1 - Love Me</code>, <code>5. Love Me</code>). Names such as <code>7 Years</code> or <code>3 Doors Down - Kryptonite</code> stay whole.</p>
     <h3>Disc number (artist mode)</h3>
     <ol>
       <li>From a disc subfolder of the album: <code>Disc 1</code>, <code>Disco 2</code>, <code>CD2</code>, <code>Disk 1</code>, <code>CD1 - Bonus</code>…</li>
@@ -134,7 +136,7 @@
     <ul>
       <li>One row per track. In artist mode the rows are grouped in sections: first the <b>single tracks</b>, under the <b>♪ Single tracks</b> header, then one section per album, under its <b>album header</b> (folder name, MusicBrainz release menu). Headers also show the number of problems and warnings.</li>
       <li>A thick horizontal line separates the sections.</li>
-      <li>Columns: File, Title, Artist, Album Artist, Album, Track and Disc (album tracks only), Genre, Year, Comment, Source (MB) (playlist and single file), Reset.</li>
+      <li>Columns: File, Title, Artist, Album Artist, Album, Track, Disc (album tracks only), Genre, Year, Comment, Source (MB) (playlist and single file), Reset.</li>
       <li><b>●</b> after a file name: the row has been changed.</li>
       <li><b>Bold row number</b> with a blue bar: the <b>active row</b> (see <a href="#select">6</a>).</li>
       <li><span class="red">Red</span> / <span class="orange">orange</span> cell: hover it to read the reason (see <a href="#checks">9</a>).</li>
@@ -145,7 +147,7 @@
       <tr><td>Single tracks; playlist and single-file tracks</td><td><span class="swatch" style="background:#f0fdf4"></span><span class="swatch" style="background:#dcfce7"></span><b>Green</b>: lighter and darker shade alternating from one track to the next</td></tr>
       <tr><td>Album tracks</td><td><span class="swatch" style="background:#eff6ff"></span><span class="swatch" style="background:#dbeafe"></span><b>Light blue</b>: lighter and darker shade alternating from one album to the next</td></tr>
       <tr><td>Selected tracks</td><td><span class="swatch" style="background:#c7d2fe"></span>Lavender</td></tr>
-      <tr><td>Hatched cell</td><td>Not used (track and disc of a single track)</td></tr>
+      <tr><td>Hatched cell</td><td>Not used (disc of a single track)</td></tr>
     </table>
     <h3>Column width</h3>
     <ul>
@@ -175,7 +177,7 @@
     <h3>Typing</h3>
     <ul>
       <li>Type in a cell, then confirm with <kbd>Enter</kbd> or by leaving the cell.</li>
-      <li><b>Multi-row edit</b>: if the row you edit is part of a selection, the value goes to every selected track. Track and disc numbers skip the single tracks.</li>
+      <li><b>Multi-row edit</b>: if the row you edit is part of a selection, the value goes to every selected track. Disc numbers skip the single tracks.</li>
     </ul>
     <h3>⇩ selected</h3>
     <ul>
@@ -264,7 +266,7 @@
       <tr><td>Playlist, single file</td><td><code>Artist - Title - Year.mp3</code></td></tr>
     </table>
     <ul>
-      <li>Tags written: title, artist, album artist, album, track, disc (the disc number only), genre, year, comment. Single tracks get no track or disc number.</li>
+      <li>Tags written: title, artist, album artist, album, track, disc (the disc number only), genre, year, comment. Single and playlist tracks keep their track number in the tag only (it is not in the file name) and get no disc number.</li>
       <li>The same name twice gets <code>(2)</code>, <code>(3)</code>…</li>
       <li>The ZIP is built in memory: with very large libraries (over 1–2 GB) work one artist at a time.</li>
     </ul>
