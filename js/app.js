@@ -5,6 +5,7 @@ import { validate } from './validate.js';
 import { readTags, writeTags } from './tags.js';
 import { searchAlbumCandidates, searchRecordingCandidates } from './musicbrainz.js';
 import { entriesFromFileList, entriesFromDrop } from './input.js';
+import { VERSION, VERSION_DATE } from './version.js';
 
 const $ = id => document.getElementById(id);
 const state = { mode: null, rows: [], structure: null, selected: new Set(), active: null, token: 0, rootName: '', issues: [] };
@@ -419,6 +420,8 @@ async function saveDir() {
 }
 
 // ---------- wiring ----------
+$('app-version').textContent = `v${VERSION}`;
+$('app-version').title = `Versione ${VERSION} del ${VERSION_DATE.split('-').reverse().join('/')}`;
 $('pick-files').onclick = () => $('file-input').click();
 $('pick-folder').onclick = () => $('folder-input').click();
 document.querySelectorAll('[data-pick]').forEach(b => {

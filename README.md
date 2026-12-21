@@ -56,6 +56,20 @@ python3 tests/e2e_formats.py    # FLAC, M4A, Ogg, Opus (serve anche ffmpeg)
 
 Struttura: `js/core.js` (pulizia e parsing), `js/scan.js` (modalità, righe, dischi, scelte MusicBrainz, piano di salvataggio), `js/validate.js` (controllo di coerenza), `js/tags.js` (lettura e scrittura dei tag, MP3), `js/ffmpeg.js` (FLAC, M4A, Ogg, Opus), `js/musicbrainz.js`, `js/input.js` (drag and drop e selettori), `js/app.js` (interfaccia). Le librerie in `vendor/` sono `browser-id3-writer`, `jsmediatags`, `JSZip` e `ffmpeg.wasm`. Il nucleo di ffmpeg è GPL-2.0-or-later: vedi `vendor/NOTICE.md`.
 
+### Versione
+
+Il numero di versione compare accanto al nome dell'app (definito in `js/version.js`). Se non corrisponde all'ultima versione qui sotto, il browser sta usando file vecchi: ricarica con Cmd+Maiusc+R (Ctrl+Maiusc+R su Windows).
+
+| Versione | Data | Novità |
+|---|---|---|
+| 1.6.0 | 21/12/2026 | Numero di versione accanto al nome dell'app |
+| 1.5.0 | 21/12/2026 | Lettura dei nomi tipo `ARTISTA___01_Titolo_-_altro_128k` |
+| 1.4.0 | 21/12/2026 | Tag disco con il solo numero del disco, senza il totale |
+| 1.3.0 | 21/12/2026 | Dischi da sottocartelle, nomi file e tag; controllo di coerenza con popup; MusicBrainz per album |
+| 1.2.0 | 21/12/2026 | Icona dell'app |
+| 1.1.0 | 21/12/2026 | FLAC, M4A, Ogg, Opus; nuova grafica |
+| 1.0.0 | 21/12/2026 | Prima versione web (MP3) |
+
 ### Icona e installazione
 
 L'icona è in `icons/` (favicon, logo, icona per l'installazione). Grazie a `manifest.json`, Chrome ed Edge possono installare la pagina come app, e Safari su macOS può aggiungerla al Dock: in entrambi i casi compare questa icona.

@@ -107,6 +107,7 @@ def main():
             page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
             page.route('**/musicbrainz.org/**', musicbrainz)
             page.goto(f'http://localhost:{PORT}/index.html')
+            assert page.inner_text('#app-version').startswith('v1.'), page.inner_text('#app-version')
 
             page.set_input_files('#folder-input', art)
             wait_ready(page)
