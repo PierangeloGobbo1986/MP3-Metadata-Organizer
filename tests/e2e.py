@@ -8,8 +8,8 @@ Guide button and guide page, column
 resizing, drops ignored on the table page, consistency check that blocks the save,
 album-level MusicBrainz release, undo (Ctrl+Z, "Undo", after "Reset all"), multi-row edit,
 "⇩ selected", album and Ctrl+A selection, "Resolved" on a warning, ZIP output and the tags
-written, Home. Then an album folder loaded on its own, and "ARTIST___01_Title_-_..." names
-in an album folder and loose next to it.
+written, Home. Then an album folder loaded on its own, and "ARTIST – 01 Title - ... (128k)"
+names in an album folder and loose next to it.
 
 Run: python3 tests/e2e.py   (needs playwright, mutagen, Google Chrome)
 """
@@ -98,11 +98,11 @@ def main():
     make_mp3(f'{ram}/01 - Horizon.mp3', disc='2/2', track='1')
     make_mp3(f'{art}/One More Time.mp3')                      # loose tracks next to the albums
     make_mp3(f'{art}/Daft Punk - Aerodynamic.mp3', title='Aerodynamic', track='4')
-    joss = os.path.join(tmp, 'Joss Stone')                    # "ARTIST___01_Title_-_..." names, no tags
-    joss_names = ['JOSS_STONE___01_Love_Me_-_DIG_IT_New_Roots_128k.mp3', 'JOSS_STONE___02_This_Aint_Love_-_DIG_IT_New_Roots_128k.mp3']
+    joss = os.path.join(tmp, 'Joss Stone')                    # "ARTIST – 01 Title - ... (128k)" names, no tags
+    joss_names = ['JOSS STONE – 01 Love Me - DIG IT! New Roots (128k).mp3', "JOSS STONE – 02 This Ain't Love - DIG IT! New Roots (128k).mp3"]
     for name in joss_names:
         make_mp3(f'{joss}/New Roots/{name}', encoder_only=True)
-    joss_loose = 'JOSS_STONE___05_Right_To_Be_Wrong_-_DIG_IT_x_128k.mp3'   # loose next to the album folder
+    joss_loose = 'JOSS STONE – 05 Right To Be Wrong - DIG IT! Colour Me Free (128k).mp3'   # loose next to the album folder
     make_mp3(f'{joss}/{joss_loose}', encoder_only=True)
 
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '-d', ROOT],
@@ -348,7 +348,7 @@ def main():
             t = table(page)
             assert [(t[n]['track'], t[n]['title'], t[n]['artist'], t[n]['album']) for n in [joss_loose, *joss_names]] == [
                 ('5', 'Right To Be Wrong', 'Joss Stone', ''),
-                ('1', 'Love Me', 'Joss Stone', 'New Roots'), ('2', 'This Aint Love', 'Joss Stone', 'New Roots')], t
+                ('1', 'Love Me', 'Joss Stone', 'New Roots'), ('2', "This Ain't Love", 'Joss Stone', 'New Roots')], t
             assert page.inner_text('#issues-pill') == 'All consistent'
             with page.expect_download() as dl:
                 page.click('#save-zip')
@@ -394,7 +394,7 @@ def main():
 
         zj = zipfile.ZipFile(out_joss)
         jn = sorted(n for n in zj.namelist() if not n.endswith('/'))
-        assert jn == ['Joss Stone - Right To Be Wrong.mp3', 'New Roots/01 - Love Me.mp3', 'New Roots/02 - This Aint Love.mp3'], jn
+        assert jn == ['Joss Stone - Right To Be Wrong.mp3', 'New Roots/01 - Love Me.mp3', "New Roots/02 - This Ain't Love.mp3"], jn
         dj = tempfile.mkdtemp(dir=tmp)
         zj.extractall(dj)
         love = ID3(os.path.join(dj, 'New Roots/01 - Love Me.mp3'))

@@ -68,18 +68,29 @@ export function extractDiscTrackFromFilename(stem) {
 // What follows the " - " (source, album, bitrate) changes from file to file and is dropped.
 const PREFIXED_NUMBERED_RE = /^(.+?)_{2,}(?:(\d{1,2})-)?(\d{1,3})[\s_.-]+(.+)$/;
 const PREFIXED_RE = /^(.+?)_{2,}(.+)$/;
+// "ARTIST – 01 Title - anything (128k)" (en or em dash, as named by some downloaders)
+// and "Artist - 01 - Title": artist, dash, track number (or "1-05"), title up to the
+// next " - ". After a plain hyphen the number needs a leading zero or a separator,
+// so that "Paul Simon - 50 Ways to Leave Your Lover" stays an artist and a title.
+const DASHED_NUMBERED_RE = /^(.+?)\s+([–—-])\s+(?:(\d{1,2})-)?(\d{1,3})(\s*[-._]\s*|\s+)(.+)$/;
 const BITRATE_RE = /[\s([-]*\b\d{2,3}\s?k(?:bps)?[)\]]?\s*$/i;
+// A number before a title can belong to it ("7 Years", "21 Guns"). It is surely a
+// track number with a leading zero ("01 Title"), a disc ("2-05 Title") or a
+// separator after it ("1 - Title", "5. Title").
+const SURE_NUMBER_RE = /^(?:0\d|\d{1,2}-\d{2}(?!\d)|\d{1,3}\s*[-._](?!\d))/;
 
 function titleFromRest(rest) {
   let t = rest.replace(/_/g, ' ').replace(/\s{2,}/g, ' ').trim();
-  const cut = t.indexOf(' - ');
+  const cut = t.search(/ [-–—] /);
   if (cut > 0) t = t.slice(0, cut);
   return cleanWatermarks(t.replace(BITRATE_RE, '')) || null;
 }
 
 // Track number, disc and title from a file name without extension.
-// scheme: 'prefixed' ("ARTIST___01_Title_-_..."), 'leading' ("01 - Title", "2-05 - Title") or null.
-export function parseTrackFileName(stem) {
+// scheme: 'prefixed' (artist first: "ARTIST___01_Title_-_...", "ARTIST – 01 Title - ..."),
+// 'leading' ("01 - Title", "2-05 - Title") or null.
+// strict (loose tracks): a number that may belong to the title ("7 Years") stays in the title.
+export function parseTrackFileName(stem, { strict = false } = {}) {
   const raw = stem.replace(WATERMARK_RE, '').trim();
   let m = raw.match(PREFIXED_NUMBERED_RE);
   if (m) {
@@ -89,9 +100,22 @@ export function parseTrackFileName(stem) {
                disc: m[2] ? parseInt(m[2], 10) : null, track: parseInt(m[3], 10), title };
     }
   }
+  m = raw.match(DASHED_NUMBERED_RE);
+  if (m) {
+    const [, artist, dash, disc, number, sep, rest] = m;
+    const sure = sep.trim() !== '' || Boolean(disc) || number.startsWith('0');
+    if (sure || (dash !== '-' && number.length >= 2)) {
+      const keep = strict && !sure;                     // "GREEN DAY – 21 Guns - ..." in a playlist
+      const title = titleFromRest(keep ? `${number} ${rest}` : rest);
+      if (title) {
+        return { scheme: 'prefixed', artist: cleanWatermarks(artist) || null,
+                 disc: keep || !disc ? null : parseInt(disc, 10), track: keep ? null : parseInt(number, 10), title };
+      }
+    }
+  }
   const cleaned = cleanWatermarks(stem);
   const lead = extractDiscTrackFromFilename(cleaned);
-  if (lead.track !== null) {
+  if (lead.track !== null && (!strict || SURE_NUMBER_RE.test(cleaned))) {
     return { scheme: 'leading', artist: null, disc: lead.disc, track: lead.track, title: lead.remainder || cleaned };
   }
   m = raw.match(PREFIXED_RE);

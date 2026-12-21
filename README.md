@@ -30,7 +30,7 @@ Modes, recognised automatically:
 
 - Watermarks (`[Spoticatch]`, `(SPOTISAVER)`, `spotdown.org`, underscores) are removed in every mode.
 - The album folder name wins over the album tag of the files; the artist comes from the tags or from the artist folder.
-- Track number and title come from the tags, or from the file name when the tags lack them: `01 - Title`, `2-05 - Title` (disc 2, track 5) and `ARTIST___01_Title_-_anything_128k`, typical of some downloaders (the title is the text between the number and the first ` - `; the rest is dropped). For loose tracks (single tracks, playlists) a leading number counts only with a leading zero (`01 Title`), a disc (`2-05 Title`) or a separator after it (`1 - Title`, `5. Title`): names such as `7 Years` or `3 Doors Down - Kryptonite` stay whole.
+- Track number and title come from the tags, or from the file name when the tags lack them: `01 - Title`, `2-05 - Title` (disc 2, track 5), `Artist - 01 - Title`, and names saved by some downloaders, `ARTIST – 01 Title - anything (128k)` and `ARTIST___01_Title_-_anything_128k` (the title is the text between the number and the next ` - `; the rest is dropped). For loose tracks (single tracks, playlists) a number counts only with a leading zero (`01 Title`), a disc (`2-05 Title`) or a separator after it (`1 - Title`, `5. Title`): in names such as `7 Years`, `3 Doors Down - Kryptonite` or `GREEN DAY – 21 Guns - …` it stays in the title.
 - Disc number (artist mode), in this order: a disc subfolder of the album (`Disc 1`, `Disco 2`, `CD2`, `Disk 1`, `CD1 - Bonus`), the file name (`2-05 - Title`), the tags (`1/2`). An album is multi-disc when it has two different discs, or when its tags say 2 discs or more. All discs are saved in the album folder (`1-05 - Title`, `2-01 - Title`); the disc tag holds the disc number only. A disc typed in the table is always saved.
 - Tracks sorted numerically (2 before 11).
 - **Single tracks** (artist mode): loose files directly in the artist folder, next to the album folders. Artist from the tags or the artist folder name; title and track number from the tags or the file name; album, genre and year from the tags when present, otherwise left empty to fill in. No disc number, no MusicBrainz search.
@@ -73,6 +73,7 @@ The version number is shown next to the app name (set in `js/version.js`). If it
 
 | Version | Date | Changes |
 |---|---|---|
+| 1.13.0 | 21/12/2026 | File names like `ARTIST – 01 Title - anything (128k)` (en dash) and `Artist - 01 - Title`: track number and title from the name |
 | 1.12.0 | 21/12/2026 | Track number and title from the file name also for single tracks and playlist tracks (Track column in every mode, number written in the tag); names starting with a number (`7 Years`) stay whole |
 | 1.11.0 | 21/12/2026 | Artist folders with loose tracks next to the albums: single tracks first in the table and at the top of the ZIP; green and light-blue rows with alternating shades, thick lines between sections |
 | 1.10.0 | 21/12/2026 | App, messages and README in English; user guide (guide.html) with a Guide button on both pages; files loaded only from the start page |
